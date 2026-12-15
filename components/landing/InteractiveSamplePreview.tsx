@@ -3,13 +3,23 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Info } from "lucide-react";
-import { WORKLOAD_PRESETS } from "@/lib/presets/workloads";
-import { optimizePortfolio } from "@/lib/cost-engine/engine";
 
-const PREVIEW_PRESETS = WORKLOAD_PRESETS.slice(0, 2).map((preset) => ({
-  preset,
-  result: optimizePortfolio(preset.workloads),
-}));
+export interface PreviewScenarioData {
+  slug: string;
+  label: string;
+  description: string;
+  catalogDate: string;
+  totalCurrentMonthlyCost: number;
+  totalOptimizedMonthlyCost: number;
+  totalAnnualSavings: number;
+  totalSavingsPct: number;
+  stackSummary: string;
+  leverRows: Array<{
+    label: string;
+    value: number;
+    note: string;
+  }>;
+}
 
 function formatUsd(value: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -20,48 +30,18 @@ function formatUsd(value: number): string {
   }).format(value);
 }
 
-export function InteractiveSamplePreview() {
+export function InteractiveSamplePreview({
+  scenarios,
+}: {
+  scenarios: PreviewScenarioData[];
+}) {
   const [selectedSlug, setSelectedSlug] = useState<string>(
-    PREVIEW_PRESETS[0]!.preset.slug
+    scenarios[0]!.slug
   );
 
-  const selectedEntry =
-    PREVIEW_PRESETS.find((p) => p.preset.slug === selectedSlug) ??
-    PREVIEW_PRESETS[0]!;
-  const activePreset = selectedEntry.preset;
-  const result = selectedEntry.result;
-
-  const stackSummary = result.workloads
-    .map((w) => `${w.currentModel.displayName} → ${w.recommendedModel.displayName}`)
-    .join(" · ");
-
-  const leverRows = [
-    {
-      label: "Quality-safe model downgrade",
-      value: result.leverTotals.downgrade,
-      note: "Cheaper models whose task quality tier meets your requirement.",
-    },
-    {
-      label: `Easy-request routing (${result.routingEasySplitPct}%)`,
-      value: result.leverTotals.routing,
-      note: "Mutually exclusive with full downgrade—never double-counted.",
-    },
-    {
-      label: "Prompt caching",
-      value: result.leverTotals.caching,
-      note: "Uses each selected model's actual cache write/read rates and min tokens.",
-    },
-    {
-      label: "24h Batch API",
-      value: result.leverTotals.batch,
-      note: "Applied only to deferrable traffic on models supporting batch pricing.",
-    },
-    {
-      label: `Meterline committed capacity (${result.committedDiscountPct}% assumption)`,
-      value: result.leverTotals.committed,
-      note: "Modeled assignment assumption on remaining eligible spend.",
-    },
-  ].filter((row) => row.value > 0 || row.label.includes("Batch"));
+  const selected =
+    scenarios.find((p) => p.slug === selectedSlug) ?? scenarios[0]!;
+  const leverRows = selected.leverRows;
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -81,8 +61,8 @@ export function InteractiveSamplePreview() {
           aria-label="Illustrative workload scenarios"
           className="flex flex-wrap gap-1.5"
         >
-          {PREVIEW_PRESETS.map(({ preset: item }) => {
-            const active = item.slug === activePreset.slug;
+          {scenarios.map((item) => {
+            const active = item.slug === selected.slug;
             return (
               <button
                 key={item.slug}
@@ -104,13 +84,13 @@ export function InteractiveSamplePreview() {
       </div>
 
       <div className="p-5 sm:p-6">
-        <p className="text-sm text-slate-700">{activePreset.description}</p>
+        <p className="text-sm text-slate-700">{selected.description}</p>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-4">
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
             <p className="text-xs font-medium text-slate-500">Current Spend</p>
             <p className="mt-1 font-mono text-xl font-semibold text-navy-950 tabular-nums">
-              {formatUsd(result.totalCurrentMonthlyCost)}
+              {formatUsd(selected.totalCurrentMonthlyCost)}
               <span className="text-xs font-normal text-slate-500">/mo</span>
             </p>
           </div>
@@ -119,28 +99,28 @@ export function InteractiveSamplePreview() {
               Optimized Spend
             </p>
             <p className="mt-1 font-mono text-xl font-semibold text-emerald-800 tabular-nums">
-              {formatUsd(result.totalOptimizedMonthlyCost)}
+              {formatUsd(selected.totalOptimizedMonthlyCost)}
               <span className="text-xs font-normal text-emerald-700">/mo</span>
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 bg-white p-3.5">
             <p className="text-xs font-medium text-slate-500">Annual Savings</p>
             <p className="mt-1 font-mono text-xl font-semibold text-emerald-700 tabular-nums">
-              {formatUsd(result.totalAnnualSavings)}
+              {formatUsd(selected.totalAnnualSavings)}
               <span className="text-xs font-normal text-slate-500">/yr</span>
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 bg-white p-3.5">
             <p className="text-xs font-medium text-slate-500">Reduction</p>
             <p className="mt-1 font-mono text-xl font-semibold text-navy-950 tabular-nums">
-              {Math.round(result.totalSavingsPct)}%
+              {Math.round(selected.totalSavingsPct)}%
             </p>
           </div>
         </div>
 
         <div className="mt-5 rounded-lg border border-slate-200">
           <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-600">
-            Sequential waterfall ({stackSummary})
+            Sequential waterfall ({selected.stackSummary})
           </div>
           <ul className="divide-y divide-slate-100">
             {leverRows.map((lever) => (
@@ -164,10 +144,10 @@ export function InteractiveSamplePreview() {
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate-500">
-            Calculated live from catalog snapshot dated {result.catalogDate}.
+            Calculated live from catalog snapshot dated {selected.catalogDate}.
           </p>
           <Link
-            href={`/calculator?preset=${activePreset.slug}`}
+            href={`/calculator?preset=${selected.slug}`}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:text-navy-950 hover:underline"
           >
             Open this preset in the calculator

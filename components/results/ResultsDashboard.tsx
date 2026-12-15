@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -12,9 +13,20 @@ import {
   Share2,
 } from "lucide-react";
 import { QUALITY_TIER_LABELS } from "@/lib/model-tiers/tiers";
-import { SavingsChart } from "@/components/results/SavingsChart";
 import { LeadCaptureCard } from "@/components/results/LeadCaptureCard";
 import type { PortfolioOptimizationResult, WorkloadInput } from "@/types/workload";
+
+const SavingsChart = dynamic(
+  () => import("@/components/results/SavingsChart").then((m) => m.SavingsChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-72 rounded-xl border border-slate-200 bg-slate-50 p-6 text-xs text-slate-500">
+        Loading savings waterfall chart...
+      </div>
+    ),
+  }
+);
 
 interface ResultsDashboardProps {
   portfolio: PortfolioOptimizationResult;

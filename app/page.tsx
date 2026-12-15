@@ -9,7 +9,12 @@ import {
   Sparkles,
   TrendingDown,
 } from "lucide-react";
-import { InteractiveSamplePreview } from "@/components/landing/InteractiveSamplePreview";
+import {
+  InteractiveSamplePreview,
+  type PreviewScenarioData,
+} from "@/components/landing/InteractiveSamplePreview";
+import { optimizePortfolio } from "@/lib/cost-engine/engine";
+import { WORKLOAD_PRESETS } from "@/lib/presets/workloads";
 
 const PROVIDERS = [
   {
@@ -68,6 +73,55 @@ const FAQS = [
 ];
 
 export default function HomePage() {
+  const previewScenarios: PreviewScenarioData[] = WORKLOAD_PRESETS.slice(0, 2).map(
+    (preset) => {
+      const result = optimizePortfolio(preset.workloads);
+      return {
+        slug: preset.slug,
+        label: preset.label,
+        description: preset.description,
+        catalogDate: result.catalogDate,
+        totalCurrentMonthlyCost: result.totalCurrentMonthlyCost,
+        totalOptimizedMonthlyCost: result.totalOptimizedMonthlyCost,
+        totalAnnualSavings: result.totalAnnualSavings,
+        totalSavingsPct: result.totalSavingsPct,
+        stackSummary: result.workloads
+          .map(
+            (w) =>
+              `${w.currentModel.displayName} → ${w.recommendedModel.displayName}`
+          )
+          .join(" · "),
+        leverRows: [
+          {
+            label: "Quality-safe model downgrade",
+            value: result.leverTotals.downgrade,
+            note: "Cheaper models whose task quality tier meets your requirement.",
+          },
+          {
+            label: `Easy-request routing (${result.routingEasySplitPct}%)`,
+            value: result.leverTotals.routing,
+            note: "Mutually exclusive with full downgrade—never double-counted.",
+          },
+          {
+            label: "Prompt caching",
+            value: result.leverTotals.caching,
+            note: "Uses each selected model's actual cache write/read rates and min tokens.",
+          },
+          {
+            label: "24h Batch API",
+            value: result.leverTotals.batch,
+            note: "Applied only to deferrable traffic on models supporting batch pricing.",
+          },
+          {
+            label: `Meterline committed capacity (${result.committedDiscountPct}% assumption)`,
+            value: result.leverTotals.committed,
+            note: "Modeled assignment assumption on remaining eligible spend.",
+          },
+        ].filter((row) => row.value > 0 || row.label.includes("Batch")),
+      };
+    }
+  );
+
   return (
     <div>
       {/* Hero */}
@@ -147,7 +201,7 @@ export default function HomePage() {
           </div>
 
           <div className="lg:col-span-8">
-            <InteractiveSamplePreview />
+            <InteractiveSamplePreview scenarios={previewScenarios} />
           </div>
         </div>
       </section>

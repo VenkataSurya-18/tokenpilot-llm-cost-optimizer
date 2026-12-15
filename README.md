@@ -113,6 +113,7 @@ npm run build
 
 ## Known Limitations
 
+- **Resend sender domain restriction:** Using `onboarding@resend.dev` on the Resend free tier without a custom verified domain delivers emails only to the Resend account owner's verified email (`suryamajjuri18@gmail.com`). External visitor emails trigger Resend's domain-verification error (`emailStatus: "failed"`), though TokenPilot still saves the report in Supabase and displays the public report URL honestly. Verifying a custom domain in Resend unlocks arbitrary recipients.
 - Provider pricing is maintained as a dated static TypeScript catalog (`2026-12-15`) rather than scraped live, so future provider price drops require a catalog PR.
 - DeepSeek pricing uses conservative Peak-hour rates; teams running exclusively during UTC Off-Peak hours can achieve ~50% lower DeepSeek spend than modeled.
 - Local development without Supabase env vars uses `.next/tokenpilot-dev-store.json` and in-memory rate/budget maps (disabled in production).
