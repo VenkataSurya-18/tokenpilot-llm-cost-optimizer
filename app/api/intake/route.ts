@@ -15,6 +15,15 @@ import { checkIpRateLimit } from "@/lib/security/rate-limit";
 import { extractClientIp, hashClientIp, redactForLog } from "@/lib/security/sanitize";
 import { intakeRequestSchema } from "@/lib/validation/schemas";
 
+export async function GET() {
+  const config = getIntakeConfigFromEnv();
+  return NextResponse.json({
+    available: Boolean(config),
+    provider: config?.provider ?? null,
+    dailyBudgetCapUsd: getDailyBudgetCapUsd(),
+  });
+}
+
 export async function POST(request: NextRequest) {
   let body: unknown;
   try {

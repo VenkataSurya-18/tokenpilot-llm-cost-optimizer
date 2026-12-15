@@ -117,7 +117,7 @@ export function SavingsChart({
                 fontSize: "12px",
               }}
             />
-            <Bar dataKey="savings" radius={[6, 6, 0, 0]} maxBarSize={56}>
+            <Bar dataKey="savings" radius={[6, 6, 0, 0]} maxBarSize={56} minPointSize={3}>
               {data.map((entry) => (
                 <Cell key={entry.name} fill={entry.fill} />
               ))}

@@ -121,6 +121,7 @@ export function CalculatorClient({
 
   // Plain-English AI Intake state
   const [plainText, setPlainText] = useState("");
+  const [aiAvailable, setAiAvailable] = useState<boolean | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiReviewNote, setAiReviewNote] = useState<string | null>(null);
@@ -160,6 +161,24 @@ export function CalculatorClient({
       active = false;
     };
   }, [initialPresetSlug]);
+
+  // Check AI intake availability cleanly without triggering a failed POST
+  useEffect(() => {
+    let active = true;
+    fetch("/api/intake")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { available?: boolean } | null) => {
+        if (active && data) {
+          setAiAvailable(Boolean(data.available));
+        }
+      })
+      .catch(() => {
+        if (active) setAiAvailable(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Persist form state across page reloads
   useEffect(() => {
@@ -418,19 +437,40 @@ export function CalculatorClient({
         className="mt-8 rounded-xl border border-slate-200 bg-slate-50/70 p-5 sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Sparkles className="h-4 w-4 text-teal-700" aria-hidden="true" />
             <h2 className="text-base font-semibold text-navy-950">
               Describe your workload in plain English (optional)
             </h2>
+            {aiAvailable === true && (
+              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 ring-1 ring-emerald-200">
+                AI parser ready
+              </span>
+            )}
+            {aiAvailable === false && (
+              <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-slate-200">
+                AI key unconfigured · Manual form active
+              </span>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={() => setPlainText(EXAMPLE_PLAIN_ENGLISH)}
-            className="text-xs font-medium text-teal-700 hover:underline"
-          >
-            Insert example description
-          </button>
+          <div className="flex items-center gap-3">
+            {plainText.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPlainText("")}
+                className="text-xs font-medium text-slate-500 hover:text-navy-950 hover:underline"
+              >
+                Clear
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPlainText(EXAMPLE_PLAIN_ENGLISH)}
+              className="text-xs font-medium text-teal-700 hover:underline"
+            >
+              Insert example description
+            </button>
+          </div>
         </div>
         <p className="mt-1 text-xs text-slate-600">
           Our server-side AI parser extracts structured fields and marks
@@ -469,6 +509,7 @@ export function CalculatorClient({
         {aiError && (
           <div
             role="alert"
+            data-testid="ai-fallback-alert"
             className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
