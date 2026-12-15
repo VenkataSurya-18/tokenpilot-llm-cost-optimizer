@@ -2,9 +2,9 @@
 
 **TokenPilot** is a deterministic LLM API cost optimizer built for startup founders, engineering leads, and AI product teams who pick a flagship model at launch and want to uncover realistic savings without sacrificing output quality. Built as the **Meterline** *(fictional company)* product for the Credex Web Development Internship Round 1 Assignment, it combines optional plain-English AI intake with auditable sequential-waterfall cost math and shareable public reports.
 
-- **Live Deployed URL:** _Pending production deployment to Vercel_
+- **Live Deployed URL:** https://tokenpilot-llm-cost-optimizer.vercel.app
 - **Demo Video Link:** _Pending 2–3 minute demo recording_
-- **Public GitHub Repository:** _Pending GitHub push (`tokenpilot-llm-cost-optimizer`)_
+- **Public GitHub Repository:** https://github.com/VenkataSurya-18/tokenpilot-llm-cost-optimizer
 
 ---
 
@@ -49,7 +49,7 @@
 ### 1. Clone and install dependencies
 
 ```bash
-git clone https://github.com/<your-username>/tokenpilot-llm-cost-optimizer.git
+git clone https://github.com/VenkataSurya-18/tokenpilot-llm-cost-optimizer.git
 cd tokenpilot-llm-cost-optimizer
 npm ci
 ```
