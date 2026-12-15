@@ -1,0 +1,51 @@
+import { createHash } from "node:crypto";
+
+export function hashClientIp(rawIp: string): string {
+  const salt = process.env.RATE_LIMIT_SALT || "tokenpilot-default-salt";
+  return createHash("sha256")
+    .update(`${salt}:${rawIp.trim()}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+export function extractClientIp(headers: Headers): string {
+  const forwardedFor = headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    const first = forwardedFor.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  return "127.0.0.1";
+}
+
+export function sanitizeUntrustedWorkloadText(raw: string): string {
+  // Strip ASCII control characters other than newline/tab and neutralize XML boundary breakouts
+  const withoutControls = raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ");
+  return withoutControls
+    .replace(/<\/?untrusted_workload_description>/gi, "[redacted-tag]")
+    .trim();
+}
+
+export function redactForLog(input: Record<string, unknown>): Record<string, unknown> {
+  const sensitiveKeys = new Set([
+    "email",
+    "companyName",
+    "company_name",
+    "description",
+    "apiKey",
+    "token",
+    "authorization",
+  ]);
+  const copy: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (sensitiveKeys.has(key)) {
+      copy[key] = "[REDACTED]";
+    } else if (typeof value === "string" && value.includes("@")) {
+      copy[key] = "[REDACTED_EMAIL]";
+    } else {
+      copy[key] = value;
+    }
+  }
+  return copy;
+}
