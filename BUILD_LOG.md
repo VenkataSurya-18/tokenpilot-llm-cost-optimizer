@@ -1,0 +1,8 @@
+# Build Log — TokenPilot
+
+## Day 1 — 2026-12-15
+**Hours worked:** _[Please confirm your exact hours worked today]_
+**Shipped today:** Read the full assignment brief, scaffolded the Next.js 16 + TypeScript + Tailwind v4 codebase, verified December 2026 token/cache/batch pricing for 17 models across 6 providers, built the deterministic sequential-waterfall cost engine (`lib/cost-engine/engine.ts`), built the plain-English AI intake endpoint (`/api/intake`) with Zod validation and atomic $5/day budget enforcement, implemented the calculator, results dashboard, Supabase SQL migration, Resend lead capture, and public `/report/[id]` + `/api/og` routes, and verified 28 Vitest tests + lint + typecheck + production build.
+**Learned:** Next.js 16's `next/font/google` fails offline builds unless self-hosted or switched to system fonts, and React 19's ESLint plugin strictly disallows synchronous `setState` inside `useEffect`. Also confirmed that Anthropic and Gemini allow stacking batch + caching discounts while OpenAI and Groq do not guarantee stacking—catching that prevented double-counting in the waterfall math.
+**Stuck on:** Waiting on live Supabase, Resend, LLM API credentials, and GitHub/Vercel authorization to test cloud integrations and deploy, plus installing Playwright's Chromium binary to run the browser E2E suite.
+**Tomorrow:** Review the codebase, run Playwright E2E checks across desktop and mobile, reach out to 3 real LLM API users for `CUSTOMER_CONVERSATIONS.md`, and begin cloud provisioning (Supabase + Resend + GitHub + Vercel) while spreading real refinements and tests across the remaining assignment days.
