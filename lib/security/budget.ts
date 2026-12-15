@@ -15,10 +15,9 @@ export function getUtcDateKey(now: Date = new Date()): string {
 }
 
 export function estimateMaxIntakeCallCostUsd(inputCharLength: number): number {
-  // Conservative worst-case pricing envelope covering Gemini 3.8 Flash / GPT-4o-mini / GPT-6.2 Sol class intake calls
-  // System prompt (~900 tokens) + bounded user input (~inputChars/3 tokens) + 1200 max output tokens
+  // Conservative worst-case pricing envelope (system ~900 tokens + user input + 1800 max output tokens incl. reasoning)
   const estimatedInputTokens = 900 + Math.ceil(Math.max(0, inputCharLength) / 3);
-  const maxOutputTokens = 1200;
+  const maxOutputTokens = 1800;
   const worstCaseInputPer1M = 2.0;
   const worstCaseOutputPer1M = 10.0;
   const cost =
@@ -30,11 +29,11 @@ export function estimateMaxIntakeCallCostUsd(inputCharLength: number): number {
 export function calculateActualCallCostUsd(
   inputTokens: number,
   outputTokens: number,
-  provider: "openai" | "gemini"
+  provider: "groq" | "openai"
 ): number {
-  // Verified intake model rates; falls back to conservative upper bound
-  const inputPer1M = provider === "gemini" ? 0.75 : 2.0;
-  const outputPer1M = provider === "gemini" ? 3.75 : 10.0;
+  // Verified intake model rates (Groq openai/gpt-oss-120b: $0.15/$0.60 per 1M; OpenAI fallback: $2/$10)
+  const inputPer1M = provider === "groq" ? 0.15 : 2.0;
+  const outputPer1M = provider === "groq" ? 0.6 : 10.0;
   const cost =
     (Math.max(0, inputTokens) / 1_000_000) * inputPer1M +
     (Math.max(0, outputTokens) / 1_000_000) * outputPer1M;

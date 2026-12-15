@@ -64,9 +64,9 @@ Copy `.env.example` to `.env.local` and fill in your credentials (never commit `
 | `NEXT_PUBLIC_SUPABASE_URL` | Prod | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Prod | Supabase public anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Prod | Server-only Supabase admin key (never exposed client-side) |
-| `LLM_PROVIDER` | Optional | `gemini` or `openai` for `/api/intake` |
-| `LLM_MODEL` | Optional | Model ID for intake parser (e.g., `gemini-2.5-flash` or `gpt-4o-mini`) |
-| `LLM_API_KEY` | Optional | Server-side LLM key; manual calculator works 100% without it |
+| `LLM_PROVIDER` | Optional | `groq` or `openai` for `/api/intake` |
+| `LLM_MODEL` | Optional | Model ID for intake parser (e.g., `openai/gpt-oss-120b` or `gpt-4o-mini`) |
+| `LLM_API_KEY` | Optional | Server-side Groq/OpenAI key (`GROQ_API_KEY` also accepted); manual calculator works 100% without it |
 | `LLM_DAILY_BUDGET_USD` | Optional | Daily spend cap (`<= 5.00` enforced in code) |
 | `RESEND_API_KEY` | Optional | Resend API key for transactional report emails |
 | `EMAIL_FROM` | Optional | Verified sender address (e.g., `TokenPilot <reports@yourdomain.com>`) |

@@ -140,7 +140,7 @@ export const aiExtractedWorkloadSchema = z
 
 export const aiIntakeResponseSchema = z.object({
   workloads: z.array(aiExtractedWorkloadSchema).min(1).max(8),
-  assumptionsNote: z.string().trim().max(400),
+  assumptionsNote: z.string().trim().max(600),
 });
 
 export const createReportRequestSchema = z.object({

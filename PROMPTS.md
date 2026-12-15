@@ -1,6 +1,6 @@
 # Prompts & Structured Intake Design — TokenPilot
 
-TokenPilot uses an LLM in **one place only**: converting an unstructured, plain-English workload description into structured workload lines that the user reviews and edits before the deterministic cost engine runs.
+TokenPilot uses an LLM in **one place only**: converting an unstructured, plain-English workload description into structured workload lines via Groq (`openai/gpt-oss-120b`, using `response_format: { type: "json_object" }`) or OpenAI that the user reviews and edits before the deterministic cost engine runs.
 
 The LLM is **never** asked to look up prices, compute monthly bills, or recommend cheaper models.
 
@@ -82,6 +82,7 @@ Every model response is stripped of optional markdown fences, parsed with `JSON.
 1. **Multi-workload collapse (v1 -> v2):** Early prompt versions merged `"support bot ... and a nightly job"` into a single workload row with `240,000` requests, which corrupted both caching and batch math. Adding the explicit instruction *"Split multi-job descriptions (such as a chatbot plus a nightly batch job) into separate workload objects"* fixed multi-line extraction.
 2. **Legacy model hallucination (v2 -> v3):** When users wrote `"GPT-4-class"` or `"Claude 3.5"`, an earlier prompt emitted `"gpt-4o"` or `"claude-3-5-sonnet"`, which failed catalog validation. Injecting the exact `providerId:modelId` catalog list directly into `INTAKE_SYSTEM_PROMPT` and instructing the parser to map legacy names while adding `modelId` to `inferredFields` eliminated schema mismatches while preserving transparency.
 3. **Provider-model cross-mismatch:** Added a Zod `.superRefine()` check confirming `model.providerId === data.providerId` so a response mixing `providerId: "anthropic"` with `modelId: "gpt-6.3-astra"` is rejected immediately rather than crashing downstream.
+4. **Live Groq `json_object` field-key & reasoning-token drift (v3 -> v4):** During our first live integration test against Groq `openai/gpt-oss-120b` using `json_object` mode, the model failed Zod validation on field-classification enum keys and consumed ~666 reasoning tokens out of 1,200 `max_tokens`. Upgrading to strict `json_schema` (`strict: true`, constraining `modelId`, `taskType`, `qualityRequirement`, and the 10 `WORKLOAD_FIELD_KEYS` at decoding time) and raising `max_tokens` to `1,800` resolved the failure cleanly.
 
 ## 6. Fallback Behavior
 

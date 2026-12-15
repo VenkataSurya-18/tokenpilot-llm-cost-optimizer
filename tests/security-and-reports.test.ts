@@ -97,6 +97,7 @@ describe("Security, Budget, Privacy & Route Handlers", () => {
 
   it("returns fallbackToManual when /api/intake runs without an LLM API key", async () => {
     delete process.env.LLM_API_KEY;
+    delete process.env.GROQ_API_KEY;
     const req = new NextRequest("http://localhost:3000/api/intake", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-forwarded-for": "1.2.3.4" },

@@ -10,7 +10,7 @@ flowchart TD
     Visitor -->|"GET /calculator"| CalcUI["Multi-Workload Calculator (localStorage)"]
     CalcUI -->|"POST /api/intake (plain English)"| RateLimit["IP Hash Rate Limiter (Postgres RPC)"]
     RateLimit -->|"Allowed"| Budget["Atomic Daily $5 Budget Cap (Postgres RPC)"]
-    Budget -->|"Reserved"| LLM["Server-Side LLM (OpenAI / Gemini JSON)"]
+    Budget -->|"Reserved"| LLM["Server-Side LLM (Groq / OpenAI JSON)"]
     LLM -->|"Validated via Zod"| CalcUI
     LLM -->|"Timeout / Failure / Cap Hit"| ManualFallback["Graceful Fallback to Manual Form"]
     CalcUI -->|"Deterministic TypeScript"| CostEngine["Sequential Cost Waterfall Engine"]

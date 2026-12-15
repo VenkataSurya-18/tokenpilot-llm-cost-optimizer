@@ -119,11 +119,16 @@ describe("AI Intake Parsing & Schema Validation", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await runPlainEnglishIntake("We run 40k support chats a month.", {
-      provider: "openai",
+      provider: "groq",
       apiKey: "test-key",
-      model: "gpt-4o-mini",
+      model: "openai/gpt-oss-120b",
       maxAttempts: 2,
     });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.groq.com/openai/v1/chat/completions",
+      expect.objectContaining({ method: "POST" })
+    );
+    expect(result.providerUsed).toBe("groq");
     expect(result.attempts).toBe(2);
     expect(result.workloads[0]!.modelId).toBe("gpt-6.3-astra");
     expect(result.usage?.inputTokens).toBe(1000);
@@ -135,9 +140,9 @@ describe("AI Intake Parsing & Schema Validation", () => {
     );
     await expect(
       runPlainEnglishIntake("We run 40k support chats a month.", {
-        provider: "openai",
+        provider: "groq",
         apiKey: "test-key",
-        model: "gpt-4o-mini",
+        model: "openai/gpt-oss-120b",
         maxAttempts: 2,
       })
     ).rejects.toThrowError(AiIntakeError);
