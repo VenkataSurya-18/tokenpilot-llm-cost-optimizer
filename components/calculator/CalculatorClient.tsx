@@ -5,11 +5,13 @@ import {
   AlertCircle,
   Calculator,
   Copy,
+  FileSpreadsheet,
   Info,
   Plus,
   RotateCcw,
   Sparkles,
   Trash2,
+  Upload,
 } from "lucide-react";
 import {
   PROVIDER_METADATA,
@@ -19,7 +21,14 @@ import {
 } from "@/lib/pricing/catalog";
 import { QUALITY_REQUIREMENT_LABELS } from "@/lib/model-tiers/tiers";
 import { WORKLOAD_PRESETS, getPresetBySlug } from "@/lib/presets/workloads";
-import { optimizePortfolio } from "@/lib/cost-engine/engine";
+import {
+  computeRawMonthlyCost,
+  optimizePortfolio,
+} from "@/lib/cost-engine/engine";
+import {
+  SAMPLE_OPENAI_USAGE_CSV,
+  parseUsageCsv,
+} from "@/lib/import/csv-usage";
 import { workloadArraySchema } from "@/lib/validation/schemas";
 import { ResultsDashboard } from "@/components/results/ResultsDashboard";
 import type {
@@ -125,6 +134,14 @@ export function CalculatorClient({
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiReviewNote, setAiReviewNote] = useState<string | null>(null);
+
+  // CSV Usage Import state
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const [csvNotice, setCsvNotice] = useState<{
+    message: string;
+    warnings: string[];
+  } | null>(null);
+  const csvFileInputRef = useRef<HTMLInputElement>(null);
 
   // Validation & calculation output state
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -277,12 +294,54 @@ export function CalculatorClient({
     setFieldErrors({});
     setAiError(null);
     setAiReviewNote(null);
+    setCsvError(null);
+    setCsvNotice(null);
     setPortfolioResult(null);
     setValidatedWorkloads(null);
+    if (csvFileInputRef.current) {
+      csvFileInputRef.current.value = "";
+    }
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
       // Ignore
+    }
+  }
+
+  function applyCsvText(rawCsv: string, sourceLabel: string) {
+    setCsvError(null);
+    setCsvNotice(null);
+
+    const parsed = parseUsageCsv(rawCsv);
+    if (!parsed.ok) {
+      setCsvError(parsed.error);
+      return;
+    }
+
+    setDrafts(parsed.workloads.map(toDraft));
+    setFieldErrors({});
+    setAiError(null);
+    setAiReviewNote(null);
+    setPortfolioResult(null);
+    setValidatedWorkloads(null);
+    setCsvNotice({
+      message: `Imported ${parsed.workloads.length} workload${parsed.workloads.length === 1 ? "" : "s"} from ${sourceLabel} (${parsed.summary.rowsProcessed} rows processed). Review task types and quality bars below before calculating.`,
+      warnings: parsed.summary.warnings,
+    });
+  }
+
+  async function handleCsvFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1_048_576) {
+      setCsvError("Selected CSV file exceeds the 1 MB size limit.");
+      return;
+    }
+    try {
+      const text = await file.text();
+      applyCsvText(text, file.name);
+    } catch {
+      setCsvError("Unable to read the selected CSV file.");
     }
   }
 
@@ -533,6 +592,82 @@ export function CalculatorClient({
         )}
       </section>
 
+      {/* CSV Usage Import Card */}
+      <section
+        aria-label="Import OpenAI or Anthropic Usage CSV"
+        className="mt-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <FileSpreadsheet className="h-4 w-4 text-teal-700" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-navy-950">
+              Or import an OpenAI / Anthropic usage CSV export
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                applyCsvText(SAMPLE_OPENAI_USAGE_CSV, "sample OpenAI usage CSV")
+              }
+              className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-navy-950 hover:bg-slate-100"
+            >
+              Load sample OpenAI CSV
+            </button>
+
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-navy-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy-800">
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Upload CSV</span>
+              <input
+                ref={csvFileInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleCsvFileChange}
+                className="sr-only"
+                aria-label="Upload OpenAI or Anthropic usage CSV file"
+              />
+            </label>
+          </div>
+        </div>
+        <p className="mt-1 text-xs text-slate-600">
+          Parsed 100% locally in your browser (max 1 MB). Supports columns like{" "}
+          <code className="font-mono text-[11px]">model</code>,{" "}
+          <code className="font-mono text-[11px]">n_requests</code>,{" "}
+          <code className="font-mono text-[11px]">input_tokens</code>,{" "}
+          <code className="font-mono text-[11px]">output_tokens</code>, and{" "}
+          <code className="font-mono text-[11px]">cached_tokens</code>.
+        </p>
+
+        {csvError && (
+          <div
+            role="alert"
+            data-testid="csv-import-error"
+            className="mt-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{csvError}</span>
+          </div>
+        )}
+
+        {csvNotice && (
+          <div
+            role="status"
+            data-testid="csv-import-notice"
+            className="mt-3 rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs text-teal-950"
+          >
+            <p className="font-semibold">{csvNotice.message}</p>
+            {csvNotice.warnings.length > 0 && (
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-teal-900">
+                {csvNotice.warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* Preset & Utility Toolbar */}
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -564,6 +699,20 @@ export function CalculatorClient({
         {drafts.map((draft, index) => {
           const providerModels = getModelsByProvider(draft.providerId);
           const selectedModel = getModelById(draft.modelId);
+          const reqVal = parseStrictNumber(draft.monthlyRequests);
+          const inVal = parseStrictNumber(draft.avgInputTokens);
+          const outVal = parseStrictNumber(draft.avgOutputTokens);
+          const hasValidPreview =
+            selectedModel &&
+            !Number.isNaN(reqVal) &&
+            reqVal >= 0 &&
+            !Number.isNaN(inVal) &&
+            inVal >= 0 &&
+            !Number.isNaN(outVal) &&
+            outVal >= 0;
+          const liveBaselineUsd = hasValidPreview
+            ? computeRawMonthlyCost(selectedModel, reqVal, inVal, outVal)
+            : null;
 
           return (
             <fieldset
@@ -575,7 +724,7 @@ export function CalculatorClient({
               </legend>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 font-mono text-xs font-semibold text-navy-950">
                     {index + 1}
                   </span>
@@ -586,6 +735,16 @@ export function CalculatorClient({
                     <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
                       ${selectedModel.inputPer1M.toFixed(2)} in / $
                       {selectedModel.outputPer1M.toFixed(2)} out per 1M
+                    </span>
+                  )}
+                  {liveBaselineUsd !== null && (
+                    <span className="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-800 tabular-nums">
+                      Est. baseline: $
+                      {liveBaselineUsd.toLocaleString("en-US", {
+                        minimumFractionDigits: liveBaselineUsd > 0 && liveBaselineUsd < 10 ? 2 : 0,
+                        maximumFractionDigits: liveBaselineUsd > 0 && liveBaselineUsd < 10 ? 2 : 0,
+                      })}
+                      /mo
                     </span>
                   )}
                 </div>

@@ -84,7 +84,7 @@ For every workload object, partition ONLY these 10 exact field keys across expli
 "name", "providerId", "modelId", "monthlyRequests", "avgInputTokens", "avgOutputTokens", "taskType", "qualityRequirement", "repeatedPrefixPct", "batchEligiblePct".
 - "explicitFields": values directly stated by the user (e.g. "40k chats a month" -> monthlyRequests).
 - "inferredFields": values reasonably estimated from context (e.g. "long system prompt" -> avgInputTokens & repeatedPrefixPct; "nightly job" -> batchEligiblePct=100; "tags tickets" -> taskType="classification").
-- "unknownFields": values not mentioned and impossible to deduce reliably (use conservative defaults and list those keys in "unknownFields").
+- "unknownFields": values not mentioned and impossible to deduce reliably (use realistic non-zero defaults such as 1000 avgInputTokens, 250 avgOutputTokens, repeatedPrefixPct=0, batchEligiblePct=0, qualityRequirement="good_enough", and list those keys in "unknownFields").
 
 Keep "assumptionsNote" concise (1-2 sentences, under 300 characters).`;
 

@@ -20,3 +20,10 @@
 - **Live Cloud Integrations Verified:** Pushed public repo to https://github.com/VenkataSurya-18/tokenpilot-llm-cost-optimizer and deployed to https://tokenpilot-llm-cost-optimizer.vercel.app with Supabase PostgreSQL (`sb_publishable_` / `sb_secret_`), Groq AI intake (`openai/gpt-oss-120b` strict `json_schema`), and Resend transactional email all verified end-to-end.
 - **Resend Free-Tier Sender Scope:** Using `onboarding@resend.dev` without a verified custom domain delivers real emails only to the Resend account owner's email (`suryamajjuri18@gmail.com`); external recipients fall back cleanly with `emailStatus: "failed"` while keeping the persisted Supabase `/report/[id]` link accessible.
 - **Customer interviews & 6-day cadence:** `CUSTOMER_CONVERSATIONS.md` awaits 3 real user interviews; `BUILD_LOG.md` and `git log` require genuine activity across 5+ distinct calendar days within the 6-day assignment window; `RETRO.md` and `README.md` demo video link will be finalized after live user testing.
+
+## 2026-12-16 — Day 2 Implementation Progress
+
+### Completed Today
+- **Bonus #1 — Validated CSV Usage Import (`lib/import/csv-usage.ts`):** Added browser-local OpenAI & Anthropic CSV parsing with 1 MB / 10,000-row bounds, RFC-4180 quote handling, header aliasing (`n_context_tokens_total` vs `uncached_input_tokens`), non-LLM model skipping (`whisper-1`, embeddings), legacy console model mapping, and 30-day extrapolation flagging.
+- **Calculator UX & Intake Improvements:** Added live baseline monthly cost badges inside each workload card, integrated the CSV upload + sample OpenAI CSV loader into `CalculatorClient.tsx`, and updated `INTAKE_SYSTEM_PROMPT` to populate realistic non-zero default token counts when omitted.
+- **Expanded Automated Tests:** Added 5 unit tests in `tests/csv-import.test.ts`, 2 cost-engine edge-case tests in `tests/cost-engine.test.ts`, and 1 Playwright CSV E2E test in `tests/e2e/tokenpilot.spec.ts` (35 Vitest + 5 Playwright E2E passing).

@@ -345,4 +345,36 @@ describe("Deterministic Cost Engine", () => {
     expect(clamped.optimizedMonthlyCost).toBe(0);
     expect(MODEL_CATALOG.length).toBeGreaterThanOrEqual(17);
   });
+
+  it("does not apply prompt caching on single-request workloads (monthlyRequests === 1)", () => {
+    const opus = getModelById("claude-opus-5-5")!;
+    const singleReq = optimizeWorkload(
+      baseWorkload({
+        providerId: "anthropic",
+        modelId: "claude-opus-5-5",
+        monthlyRequests: 1,
+        avgInputTokens: 10_000,
+        avgOutputTokens: 500,
+        repeatedPrefixPct: 80,
+        qualityRequirement: "frontier",
+      }),
+      [opus]
+    );
+    expect(singleReq.levers.find((l) => l.lever === "caching")!.monthlySavings).toBe(0);
+  });
+
+  it("handles high-volume extreme token workloads without overflow or negative balances", () => {
+    const result = optimizeWorkload(
+      baseWorkload({
+        monthlyRequests: 5_000_000,
+        avgInputTokens: 100_000,
+        avgOutputTokens: 20_000,
+        repeatedPrefixPct: 75,
+        batchEligiblePct: 50,
+      })
+    );
+    expect(Number.isFinite(result.currentMonthlyCost)).toBe(true);
+    expect(result.optimizedMonthlyCost).toBeGreaterThan(0);
+    expect(result.monthlySavings).toBeLessThanOrEqual(result.currentMonthlyCost);
+  });
 });

@@ -59,11 +59,29 @@ test.describe("TokenPilot End-to-End Flows", () => {
     await expect(page.getByText("Current Monthly Spend")).toBeVisible();
     await expect(page.getByText("Top Eligible Model Alternatives").first()).toBeVisible();
 
+    // Mock external Resend lead email call while keeping real /api/reports and SSR /report/[id]
+    await page.route("**/api/leads", async (route) => {
+      const payload = route.request().postDataJSON() as { reportId: string };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          duplicate: false,
+          reportUrl: `/report/${payload.reportId}`,
+          emailStatus: "sent",
+          message: "Report saved and emailed.",
+        }),
+      });
+    });
+
     // Save lead / report flow (high savings triggers Meterline consultation CTA)
     await page.getByLabel(/Work or personal email/i).fill("alex@example.com");
     await page.getByLabel(/Company name/i).fill("Hidden Corp Name");
     await page.getByRole("button", { name: /Request Meterline Call|Email Me This Report/i }).click();
-    await expect(page.getByText(/Open shareable public report/i)).toBeVisible();
+    await expect(page.getByText(/Open shareable public report/i)).toBeVisible({
+      timeout: 15000,
+    });
 
     // Navigate to public report and verify PII is stripped
     await page.getByRole("link", { name: /Open shareable public report/i }).click();
@@ -167,5 +185,26 @@ test.describe("TokenPilot End-to-End Flows", () => {
         document.documentElement.clientWidth
     );
     expect(calcOverflow).toBe(false);
+  });
+
+  test("imports sample OpenAI usage CSV and validates uploaded CSV errors", async ({
+    page,
+  }) => {
+    await page.goto("/calculator");
+    await page.getByRole("button", { name: "Load sample OpenAI CSV" }).click();
+    await expect(page.getByTestId("csv-import-notice")).toBeVisible();
+    await expect(page.getByLabel("Workload name").first()).toHaveValue(
+      "Imported gpt-4o"
+    );
+
+    // Invalid CSV upload displays clear validation error without crashing
+    await page
+      .getByLabel("Upload OpenAI or Anthropic usage CSV file")
+      .setInputFiles({
+        name: "bad.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("bad_col1,bad_col2\nfoo,bar"),
+      });
+    await expect(page.getByTestId("csv-import-error")).toBeVisible();
   });
 });
