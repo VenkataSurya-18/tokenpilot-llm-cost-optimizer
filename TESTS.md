@@ -65,7 +65,13 @@ TokenPilot uses **Vitest** for unit and integration tests (with mocked external 
 | `/api/intake` no-key fallback | Verifies HTTP 503 with `fallbackToManual: true` when `LLM_API_KEY` is unconfigured. |
 | `/api/leads` email-skipped resilience | Verifies report link stays accessible and returns honest `emailStatus: "skipped"` when `RESEND_API_KEY` is absent. |
 
-## 5. Playwright End-to-End Tests (`tests/e2e/tokenpilot.spec.ts` — 5 tests)
+## 5. Markdown Report Exporter Tests (`tests/markdown-report.test.ts` — 1 test)
+
+| Test Case | What It Verifies |
+| :--- | :--- |
+| Markdown audit formatting | Verifies `buildMarkdownAuditReport` outputs headline savings, sequential waterfall rows, per-workload alternatives, pricing URLs, and public snapshot link cleanly without PII. |
+
+## 6. Playwright End-to-End Tests (`tests/e2e/tokenpilot.spec.ts` — 5 tests)
 
 - Landing page hero, interactive tab switcher, and navigation to `/calculator`.
 - Multi-workload calculation, `localStorage` persistence across reload, mocked `/api/leads` + real `/api/reports`, and `/report/[id]` privacy verification (including `/api/og?id=` tag presence).
@@ -75,6 +81,6 @@ TokenPilot uses **Vitest** for unit and integration tests (with mocked external 
 
 ## Latest Observed Results
 
-- **Vitest (`npm run test`):** 4 test files passed, **35 / 35 tests passed** (`cost-engine.test.ts` 16, `ai-intake.test.ts` 8, `csv-import.test.ts` 5, `security-and-reports.test.ts` 6).
+- **Vitest (`npm run test`):** 5 test files passed, **36 / 36 tests passed** (`cost-engine.test.ts` 16, `ai-intake.test.ts` 8, `csv-import.test.ts` 5, `security-and-reports.test.ts` 6, `markdown-report.test.ts` 1).
 - **Playwright (`npm run test:e2e -- --project=chromium --workers=1`):** **5 / 5 E2E tests passed** (`15.2s`) against the compiled production Next.js server (`navigates from landing page`, `calculates multi-workload savings, persists in localStorage, and opens public report`, `reviews AI-extracted inferred fields before calculating and handles fallback`, `renders cleanly without horizontal overflow on mobile viewport`, `imports sample OpenAI usage CSV and validates uploaded CSV errors`).
 - **Limitations:** Automated Vitest and Playwright E2E suites use deterministic mocks for external email/LLM APIs in CI (`ALLOW_LOCAL_FALLBACK=true` for local Playwright runs); live Supabase, Groq, and Resend integrations were separately verified end-to-end against the deployed Vercel application.

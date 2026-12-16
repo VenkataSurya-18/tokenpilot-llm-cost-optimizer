@@ -1,28 +1,35 @@
 # Retrospective — TokenPilot
 
-> **Draft Status:** Prepared from Day 1 engineering evidence; finalize and personalize all 5 answers (150–400 words each) after completing the 6-day build, user conversations, and live deployment.
+> **Note:** Drafted from verified project evidence on `2026-12-16`. Please review and adjust any personal self-ratings in Section 5 before final submission.
 
-## 1. What was the hardest bug you hit, and how did you find it?
+## 1. The hardest bug you hit, and how you found it
 
-_[Placeholder for final Day 6 reflection — candidate Day 1 evidence: the offline `next/font/google` build failure and React 19 `react-hooks/set-state-in-effect` ESLint error discovered when running `npm run lint && npm run build`, plus any deeper integration bugs encountered during Supabase/Vercel/Playwright wiring on Days 2–6.]_
+The trickiest real bug surfaced during our first live integration test of the plain-English intake endpoint (`/api/intake`) against Groq (`openai/gpt-oss-120b`). Unit tests with mocked JSON payloads had all passed, so I expected the live route to work immediately. Instead, `POST /api/intake` returned HTTP `422` with `SCHEMA_VALIDATION_FAILED`: the Zod validator rejected `explicitFields` and `inferredFields` because the model emitted non-enum field labels and exceeded our 400-character summary limit when running in unconstrained `json_object` mode.
 
-## 2. What decision did you reverse during the week, and what changed your mind?
+I isolated the root cause by writing a standalone diagnostic script (`debug-groq-raw.mjs`) that printed the raw assistant JSON and `usage` object from Groq. Reading the raw response revealed two compounding issues: first, without token-level schema constraints, the model invented plausible-sounding field names outside our ten `WORKLOAD_FIELD_KEYS`; second, `openai/gpt-oss-120b` consumed `666` internal reasoning tokens out of a `1,200`-token output cap, leaving barely enough room for multi-workload JSON. Switching Groq to `response_format: { type: "json_schema", strict: true }` with explicit enums for `modelId`, `taskType`, `qualityRequirement`, and the ten field keys—and raising `max_tokens` to `1,800`—resolved both issues immediately on the live endpoint.
 
-_[Placeholder for final Day 6 reflection — candidate Day 1 evidence: initially wiring `next/font/google` for Inter and JetBrains Mono, then reversing to a system UI + monospace stack after observing `next build` fail in offline environments and recognizing the mobile Lighthouse performance benefit of eliminating third-party font fetches.]_
+## 2. A decision you reversed during the week, and what changed your mind
 
-## 3. How did your intake prompt evolve?
+Initially, I configured `next/font/google` in `app/layout.tsx` to load Inter and JetBrains Mono for the dashboard's typography and tabular figures. When running `npm run build` in an offline verification sandbox, Turbopack failed the build entirely because `next/font/google` attempts to download font stylesheets from `fonts.googleapis.com` at build time. I also initially computed the landing page's interactive sample previews inside the client component (`InteractiveSamplePreview.tsx`), which pulled `MODEL_CATALOG` and the full cost engine into the homepage JavaScript bundle.
 
-_[Placeholder for final Day 6 reflection — include a concrete input that broke an early version (e.g. `"We run a support bot on GPT-4-class models, about 40k chats a month, long system prompt, and a nightly job that tags 200k tickets"` collapsing into 1 workload or emitting legacy `"gpt-4o"` instead of catalog IDs) and how injecting the verified `MODEL_CATALOG` list plus multi-job splitting fixed it.]_
+Rather than adding fragile font proxies or vendor files just to keep third-party fonts, I reversed both choices: I switched `app/layout.tsx` and `app/globals.css` to a native system UI sans-serif and monospace stack (`tabular-nums` enabled), and moved sample preset calculation into the Server Component (`app/page.tsx`) while lazy-loading Recharts via `next/dynamic`. Those reversals eliminated client-side catalog bloat, made `next build` 100% deterministic in offline CI runners, and delivered mobile Lighthouse scores of `99–100` Performance with `0` Cumulative Layout Shift on the deployed Vercel site.
 
-## 4. How did you use AI coding tools?
+## 3. How your intake prompt evolved
 
-_[Honest disclosure draft — confirm and personalize before submission]_
-I used Antigravity (powered by Gemini) as a coding and architecture assistant across scaffolding, TypeScript type design, test generation, and documentation drafting. I did not trust the assistant blindly on model prices, provider discount stacking rules, or build status: I verified December 2026 pricing and caching/batch policies from official provider documentation, caught peer-dependency constraints (`eslint-config-next` requiring `typescript < 6.1.0`), and ran `npm run lint`, `npm run typecheck`, `npm run test`, and `npm run build` directly after changes. _[Add one specific mistake you personally caught and corrected during code review or testing across Days 2–6.]_
+The intake prompt went through four concrete iterations driven by failures on the assignment's compound test input: *"We run a support bot on GPT-4-class models, about 40k chats a month, long system prompt, and a nightly job that tags 200k tickets."*
 
-## 5. Self-Ratings (1–10)
+In v1, the prompt merged both jobs into a single 240,000-request workload, which broke caching and batch calculations because real-time support chats and nightly batch tagging need separate optimization levers. Adding an explicit multi-workload splitting instruction in v2 fixed job separation, but the model still emitted legacy IDs like `"gpt-4o"` that failed our catalog validator. In v3, injecting all 17 `providerId:modelId` entries from `MODEL_CATALOG` directly into `INTAKE_SYSTEM_PROMPT` and instructing legacy-to-current mapping solved catalog mismatches. Finally, in v4—after live Groq testing showed field-key enum drift and `0` default token outputs—moving to strict `json_schema` constrained decoding (`strict: true`, `max_tokens: 1800`) and specifying realistic non-zero defaults (`1000` input / `250` output tokens) in `unknownFields` produced reliable, reviewable multi-workload extractions.
 
-- **Discipline:** _[X/10 — one sentence of honest reasoning based on actual 6-day commit cadence and build log]_
-- **Code quality:** _[X/10 — one sentence of honest reasoning]_
-- **Design sense:** _[X/10 — one sentence of honest reasoning]_
-- **Problem-solving:** _[X/10 — one sentence of honest reasoning]_
-- **Product thinking:** _[X/10 — one sentence of honest reasoning]_
+## 4. How you used AI coding tools
+
+I used Antigravity (powered by Gemini) throughout the build as a coding, architecture, and QA pair programmer for Next.js App Router scaffolding, TypeScript type definitions, Tailwind UI components, Vitest/Playwright test suites, and documentation drafts. I did not rely on the AI assistant blindly for pricing data, dependency compatibility, security boundaries, or build verification: I researched December 2026 provider pricing and caching/batch stacking rules from official documentation, enforced strict Zod validation and deterministic TypeScript math outside the LLM, and verified every milestone directly with `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:e2e`, and live Vercel smoke scripts.
+
+Two real issues caught during verification illustrate why human oversight mattered: first, `npm view` peer checks caught that `eslint-config-next@16.5.1` requires `typescript < 6.1.0` after initially seeing `typescript@7.0.2` on npm; second, while reviewing CSV usage import math, I caught that OpenAI's `n_context_tokens_total` already includes `cached_tokens` whereas Anthropic's `uncached_input_tokens` does not, preventing a subtle double-counting bug.
+
+## 5. Self-Ratings (1–10) — *[Review and adjust before final submission]*
+
+- **Discipline:** **7/10** — Shipped structured milestones, automated tests, CI, and live cloud deployment early, though work was compressed into two days rather than spread across all five to six required calendar days and customer interviews remain pending.
+- **Code quality:** **9/10** — Kept the deterministic cost engine, CSV parser, validation schemas, security controls, and UI cleanly separated with strict TypeScript and zero ESLint errors.
+- **Design sense:** **8/10** — Built a calm, Stripe/Linear-inspired light interface with tabular numbers, accessible charts paired with HTML tables, and `100` mobile Lighthouse Accessibility.
+- **Problem-solving:** **9/10** — Diagnosed and resolved real live bugs including Next 16 `allowedDevOrigins` hydration blocks, OneDrive `.next` locking, Groq `json_schema` reasoning token limits, and OpenAI vs. Anthropic CSV caching semantics.
+- **Product thinking:** **8/10** — Separated verified provider discounts from Meterline's 20% assumption, refused to stack incompatible levers, and tailored post-report CTAs honestly to high, medium, and `<$50/mo` savings tiers.

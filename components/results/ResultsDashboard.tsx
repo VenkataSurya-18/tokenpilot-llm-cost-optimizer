@@ -8,11 +8,14 @@ import {
   ArrowRight,
   Check,
   Copy,
+  Download,
   Edit3,
   ExternalLink,
+  Printer,
   Share2,
 } from "lucide-react";
 import { QUALITY_TIER_LABELS } from "@/lib/model-tiers/tiers";
+import { buildMarkdownAuditReport } from "@/lib/export/markdown-report";
 import { LeadCaptureCard } from "@/components/results/LeadCaptureCard";
 import type { PortfolioOptimizationResult, WorkloadInput } from "@/types/workload";
 
@@ -115,6 +118,24 @@ export function ResultsDashboard({
     }
   }
 
+  function handleDownloadMarkdown() {
+    const shareUrl = savedReportUrl
+      ? savedReportUrl.startsWith("/")
+        ? `${window.location.origin}${savedReportUrl}`
+        : savedReportUrl
+      : null;
+    const md = buildMarkdownAuditReport(portfolio, shareUrl);
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `tokenpilot-audit-${portfolio.catalogDate}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-8">
       {/* Top Toolbar */}
@@ -141,7 +162,7 @@ export function ResultsDashboard({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 print:hidden">
           {!publicMode && onEditInputs && (
             <button
               type="button"
@@ -152,6 +173,22 @@ export function ResultsDashboard({
               Edit Workloads
             </button>
           )}
+          <button
+            type="button"
+            onClick={handleDownloadMarkdown}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy-950 hover:bg-slate-50"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            Download Audit (.md)
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy-950 hover:bg-slate-50"
+          >
+            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+            Print / PDF
+          </button>
           <button
             type="button"
             onClick={handleCopyShareLink}
