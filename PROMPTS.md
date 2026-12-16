@@ -1,6 +1,6 @@
 # Prompts & Structured Intake Design — TokenPilot
 
-TokenPilot uses an LLM in **one place only**: converting an unstructured, plain-English workload description into structured workload lines via Groq (`openai/gpt-oss-120b`, using `response_format: { type: "json_object" }`) or OpenAI that the user reviews and edits before the deterministic cost engine runs.
+TokenPilot uses an LLM in **one place only**: converting an unstructured, plain-English workload description into structured workload lines via Groq (`openai/gpt-oss-120b`, using strict `response_format: { type: "json_schema", strict: true }`) or OpenAI (`json_object`) that the user reviews and edits before the deterministic cost engine runs.
 
 The LLM is **never** asked to look up prices, compute monthly bills, or recommend cheaper models.
 

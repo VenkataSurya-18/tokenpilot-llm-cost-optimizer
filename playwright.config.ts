@@ -22,6 +22,9 @@ export default defineConfig({
     env: {
       ...process.env,
       ALLOW_LOCAL_FALLBACK: "true",
+      NEXT_PUBLIC_SUPABASE_URL: "https://your-project.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "your-supabase-service-role-key",
+      SUPABASE_SECRET_KEY: "your-supabase-secret-key",
     },
   },
   projects: [

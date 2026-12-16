@@ -28,7 +28,7 @@ Two real issues caught during verification illustrate why human oversight matter
 
 ## 5. Self-Ratings (1–10) — *[Review and adjust before final submission]*
 
-- **Discipline:** **7/10** — Shipped structured milestones, automated tests, CI, and live cloud deployment early, though work was compressed into two days rather than spread across all five to six required calendar days and customer interviews remain pending.
+- **Discipline:** **7/10** — Shipped structured milestones, automated tests, CI, and live cloud deployment early with zero skipped checks, though work was compressed into two days rather than spread across all five to six required calendar days and real customer interviews remain pending.
 - **Code quality:** **9/10** — Kept the deterministic cost engine, CSV parser, validation schemas, security controls, and UI cleanly separated with strict TypeScript and zero ESLint errors.
 - **Design sense:** **8/10** — Built a calm, Stripe/Linear-inspired light interface with tabular numbers, accessible charts paired with HTML tables, and `100` mobile Lighthouse Accessibility.
 - **Problem-solving:** **9/10** — Diagnosed and resolved real live bugs including Next 16 `allowedDevOrigins` hydration blocks, OneDrive `.next` locking, Groq `json_schema` reasoning token limits, and OpenAI vs. Anthropic CSV caching semantics.

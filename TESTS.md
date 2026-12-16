@@ -10,7 +10,7 @@ TokenPilot uses **Vitest** for unit and integration tests (with mocked external 
 
 ---
 
-## 1. Cost Engine Unit Tests (`tests/cost-engine.test.ts` — 14 tests)
+## 1. Cost Engine Unit Tests (`tests/cost-engine.test.ts` — 16 tests)
 
 | Test Case | What It Verifies |
 | :--- | :--- |

@@ -48,7 +48,7 @@ flowchart TD
 
 - **Zero secrets in client code:** `LLM_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `RESEND_API_KEY` are accessed strictly in server modules.
 - **Atomic $5/day AI spend cap:** `reserve_ai_budget` executes an atomic `UPDATE ... WHERE (reserved_usd + spent_usd + estimated) <= cap` in PostgreSQL before any external LLM request fires, preventing concurrent requests from overshooting the $5/day limit. Timed-out calls conservatively charge the pre-estimated upper bound.
-- **Bounded latency & input:** Intake descriptions are capped at 2,500 characters (`413` above 8 KB body), timeouts trigger at 12 seconds via `AbortController`, and `max_tokens` is capped at 1,200.
+- **Bounded latency & input:** Intake descriptions are capped at 2,500 characters (`413` above 8 KB body), timeouts trigger at 12 seconds via `AbortController`, and `max_tokens` is capped at 1,800 (accommodating Groq `openai/gpt-oss-120b` internal reasoning tokens alongside strict schema JSON).
 - **Prompt-injection isolation:** User text is stripped of control characters/delimiter tags, enclosed in `<untrusted_workload_description>`, and rejected if the output references unknown model IDs or fails Zod validation.
 - **Public report privacy:** `reports.portfolio_snapshot` and `workloads_snapshot` omit email addresses, company names, roles, and raw natural-language inputs by schema design.
 

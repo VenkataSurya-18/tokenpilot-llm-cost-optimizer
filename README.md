@@ -23,7 +23,7 @@
 - **Styling & Charts:** Tailwind CSS v4, Lucide icons, Recharts (with accessible tabular equivalent)
 - **Validation & Security:** Zod v4, server-side IP-hashed rate limiting, atomic PostgreSQL daily spend cap
 - **Backend & Email:** Supabase PostgreSQL, Resend
-- **Testing & CI:** Vitest (28 unit/integration tests), Playwright (E2E desktop + mobile), ESLint, GitHub Actions
+- **Testing & CI:** Vitest (36 unit/integration tests), Playwright (5 E2E tests across desktop + mobile), ESLint, GitHub Actions
 
 ## Screenshots
 
