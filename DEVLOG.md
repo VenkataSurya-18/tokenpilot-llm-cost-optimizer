@@ -41,3 +41,4 @@
   - Added a low-volume (`<1,000 req/mo`) ephemeral cache TTL caveat so low-burst teams receive honest cache assumptions.
 - **Results UI & Markdown Export Clarity (`ResultsDashboard.tsx`, `lib/export/markdown-report.ts`):** Added the `Projected / mo` column alongside `Savings vs Current` in the alternatives comparison table and Markdown audit export.
 - **Automated Tests:** Added 3 cost-engine tests in `tests/cost-engine.test.ts` (context-window guard, post-lever routing choice, low-volume TTL warning + 17-model catalog invariant check), bringing total tests to **39 Vitest + 5 Playwright E2E**.
+- **Demo Video & Production Verification:** Recorded and uploaded the TokenPilot walkthrough video, linked it in `README.md`, and verified live production (`dpl_4Wik2oSuvT6Cpdw1R8c1FDkbRd1D`) end-to-end across Groq intake, Supabase persistence, Resend delivery, `/report/[id]` privacy, and mobile responsiveness.
