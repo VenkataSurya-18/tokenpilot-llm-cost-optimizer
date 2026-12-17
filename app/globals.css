@@ -51,3 +51,8 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+.below-fold {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   AlertCircle,
   Calculator,
@@ -13,25 +14,9 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import {
-  PROVIDER_METADATA,
-  TASK_TYPE_LABELS,
-  getModelById,
-  getModelsByProvider,
-} from "@/lib/pricing/catalog";
-import { QUALITY_REQUIREMENT_LABELS } from "@/lib/model-tiers/tiers";
 import { WORKLOAD_PRESETS, getPresetBySlug } from "@/lib/presets/workloads";
-import {
-  computeRawMonthlyCost,
-  optimizePortfolio,
-} from "@/lib/cost-engine/engine";
-import {
-  SAMPLE_OPENAI_USAGE_CSV,
-  parseUsageCsv,
-} from "@/lib/import/csv-usage";
-import { workloadArraySchema } from "@/lib/validation/schemas";
-import { ResultsDashboard } from "@/components/results/ResultsDashboard";
 import type {
+  ModelTier,
   PortfolioOptimizationResult,
   ProviderId,
   QualityRequirement,
@@ -39,6 +24,30 @@ import type {
   WorkloadFieldKey,
   WorkloadInput,
 } from "@/types/workload";
+
+const ResultsDashboard = dynamic(
+  () =>
+    import("@/components/results/ResultsDashboard").then(
+      (m) => m.ResultsDashboard
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-sm text-slate-600">
+        Loading savings report...
+      </div>
+    ),
+  }
+);
+
+export interface CalculatorModelOption {
+  id: string;
+  providerId: ProviderId;
+  displayName: string;
+  tier: ModelTier;
+  inputPer1M: number;
+  outputPer1M: number;
+}
 
 const STORAGE_KEY = "tokenpilot.workloads.v1";
 
@@ -116,15 +125,24 @@ function InferredBadge({
 }
 
 export function CalculatorClient({
-  initialPresetSlug,
+  models,
+  providers,
+  taskTypeLabels,
+  qualityRequirementLabels,
 }: {
-  initialPresetSlug: string | null;
+  models: CalculatorModelOption[];
+  providers: Array<{ id: ProviderId; name: string }>;
+  taskTypeLabels: Record<TaskType, string>;
+  qualityRequirementLabels: Record<QualityRequirement, string>;
 }) {
-  const [drafts, setDrafts] = useState<WorkloadDraft[]>(() => {
-    const preset = getPresetBySlug(initialPresetSlug);
-    if (preset) return preset.workloads.map(toDraft);
-    return WORKLOAD_PRESETS[0]!.workloads.map(toDraft);
-  });
+  const modelsById = useMemo(
+    () => new Map(models.map((m) => [m.id, m])),
+    [models]
+  );
+
+  const [drafts, setDrafts] = useState<WorkloadDraft[]>(() =>
+    WORKLOAD_PRESETS[0]!.workloads.map(toDraft)
+  );
 
   const hasHydratedRef = useRef(false);
 
@@ -145,6 +163,7 @@ export function CalculatorClient({
 
   // Validation & calculation output state
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [calculating, setCalculating] = useState(false);
   const [validatedWorkloads, setValidatedWorkloads] = useState<
     WorkloadInput[] | null
   >(null);
@@ -153,47 +172,67 @@ export function CalculatorClient({
 
   const resultsRef = useRef<HTMLDivElement>(null);
 
-  // Restore saved workloads from localStorage on mount unless explicit preset URL param was passed
+  // Restore ?preset= query param or saved localStorage workloads on mount
   useEffect(() => {
     let active = true;
-    const preset = getPresetBySlug(initialPresetSlug);
     queueMicrotask(() => {
       if (!active) return;
-      if (!preset) {
-        try {
-          const saved = window.localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved) as WorkloadDraft[];
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setDrafts(parsed);
-            }
+      const presetSlug = new URLSearchParams(window.location.search).get(
+        "preset"
+      );
+      const urlPreset = getPresetBySlug(presetSlug);
+      if (urlPreset) {
+        setDrafts(urlPreset.workloads.map(toDraft));
+        hasHydratedRef.current = true;
+        return;
+      }
+
+      try {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as WorkloadDraft[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setDrafts(parsed);
           }
-        } catch {
-          // Ignore corrupt localStorage gracefully
         }
+      } catch {
+        // Ignore corrupt localStorage gracefully
       }
       hasHydratedRef.current = true;
     });
     return () => {
       active = false;
     };
-  }, [initialPresetSlug]);
+  }, []);
 
-  // Check AI intake availability cleanly without triggering a failed POST
+  // Check AI intake availability cleanly on idle without blocking initial hydration
   useEffect(() => {
     let active = true;
-    fetch("/api/intake")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { available?: boolean } | null) => {
-        if (active && data) {
-          setAiAvailable(Boolean(data.available));
-        }
-      })
-      .catch(() => {
-        if (active) setAiAvailable(false);
-      });
+    const checkAvailability = () => {
+      fetch("/api/intake")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { available?: boolean } | null) => {
+          if (active && data) {
+            setAiAvailable(Boolean(data.available));
+          }
+        })
+        .catch(() => {
+          if (active) setAiAvailable(false);
+        });
+    };
+
+    if ("requestIdleCallback" in window) {
+      const idleId = window.requestIdleCallback(checkAvailability, { timeout: 600 });
+      return () => {
+        active = false;
+        window.cancelIdleCallback(idleId);
+      };
+    }
+
+    const timer = setTimeout(checkAvailability, 150);
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, []);
 
@@ -228,7 +267,7 @@ export function CalculatorClient({
         if (i !== index) return d;
         const next = { ...d, [field]: value };
         if (field === "providerId") {
-          const providerModels = getModelsByProvider(value as ProviderId);
+          const providerModels = models.filter((m) => m.providerId === value);
           if (providerModels[0]) {
             next.modelId = providerModels[0].id;
           }
@@ -308,10 +347,11 @@ export function CalculatorClient({
     }
   }
 
-  function applyCsvText(rawCsv: string, sourceLabel: string) {
+  async function applyCsvText(rawCsv: string, sourceLabel: string) {
     setCsvError(null);
     setCsvNotice(null);
 
+    const { parseUsageCsv } = await import("@/lib/import/csv-usage");
     const parsed = parseUsageCsv(rawCsv);
     if (!parsed.ok) {
       setCsvError(parsed.error);
@@ -330,6 +370,11 @@ export function CalculatorClient({
     });
   }
 
+  async function handleLoadSampleCsv() {
+    const { SAMPLE_OPENAI_USAGE_CSV } = await import("@/lib/import/csv-usage");
+    await applyCsvText(SAMPLE_OPENAI_USAGE_CSV, "sample OpenAI usage CSV");
+  }
+
   async function handleCsvFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -339,7 +384,7 @@ export function CalculatorClient({
     }
     try {
       const text = await file.text();
-      applyCsvText(text, file.name);
+      await applyCsvText(text, file.name);
     } catch {
       setCsvError("Unable to read the selected CSV file.");
     }
@@ -399,7 +444,7 @@ export function CalculatorClient({
     }
   }
 
-  function handleCalculate(e: React.FormEvent) {
+  async function handleCalculate(e: React.FormEvent) {
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
 
@@ -446,33 +491,35 @@ export function CalculatorClient({
       return;
     }
 
-    const parsed = workloadArraySchema.safeParse(candidateWorkloads);
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues) {
-        const pathKey = issue.path.join(".");
-        nextErrors[pathKey || "_form"] = issue.message;
+    setCalculating(true);
+    try {
+      const [{ workloadArraySchema }, { optimizePortfolio }] = await Promise.all([
+        import("@/lib/validation/schemas"),
+        import("@/lib/cost-engine/engine"),
+      ]);
+
+      const parsed = workloadArraySchema.safeParse(candidateWorkloads);
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+          const pathKey = issue.path.join(".");
+          nextErrors[pathKey || "_form"] = issue.message;
+        }
+        setFieldErrors(nextErrors);
+        return;
       }
-      setFieldErrors(nextErrors);
-      return;
+
+      setFieldErrors({});
+      const computed = optimizePortfolio(parsed.data);
+      setValidatedWorkloads(parsed.data);
+      setPortfolioResult(computed);
+
+      setTimeout(() => {
+        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 50);
+    } finally {
+      setCalculating(false);
     }
-
-    setFieldErrors({});
-    const computed = optimizePortfolio(parsed.data);
-    setValidatedWorkloads(parsed.data);
-    setPortfolioResult(computed);
-
-    setTimeout(() => {
-      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 50);
   }
-
-  const providerList = useMemo(
-    () =>
-      Object.entries(PROVIDER_METADATA) as Array<
-        [ProviderId, (typeof PROVIDER_METADATA)[ProviderId]]
-      >,
-    []
-  );
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
@@ -608,9 +655,7 @@ export function CalculatorClient({
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() =>
-                applyCsvText(SAMPLE_OPENAI_USAGE_CSV, "sample OpenAI usage CSV")
-              }
+              onClick={handleLoadSampleCsv}
               className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-navy-950 hover:bg-slate-100"
             >
               Load sample OpenAI CSV
@@ -697,8 +742,10 @@ export function CalculatorClient({
       {/* Multi-Workload Manual Form */}
       <form onSubmit={handleCalculate} className="mt-4 space-y-5" noValidate>
         {drafts.map((draft, index) => {
-          const providerModels = getModelsByProvider(draft.providerId);
-          const selectedModel = getModelById(draft.modelId);
+          const providerModels = models.filter(
+            (m) => m.providerId === draft.providerId
+          );
+          const selectedModel = modelsById.get(draft.modelId);
           const reqVal = parseStrictNumber(draft.monthlyRequests);
           const inVal = parseStrictNumber(draft.avgInputTokens);
           const outVal = parseStrictNumber(draft.avgOutputTokens);
@@ -711,13 +758,14 @@ export function CalculatorClient({
             !Number.isNaN(outVal) &&
             outVal >= 0;
           const liveBaselineUsd = hasValidPreview
-            ? computeRawMonthlyCost(selectedModel, reqVal, inVal, outVal)
+            ? ((reqVal * inVal) / 1_000_000) * selectedModel.inputPer1M +
+              ((reqVal * outVal) / 1_000_000) * selectedModel.outputPer1M
             : null;
 
           return (
             <fieldset
               key={draft.id}
-              className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+              className={`${index > 0 ? "below-fold " : ""}rounded-xl border border-slate-200 bg-white p-5 sm:p-6`}
             >
               <legend className="sr-only">
                 Workload {index + 1}: {draft.name}
@@ -818,9 +866,9 @@ export function CalculatorClient({
                     }
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-950"
                   >
-                    {providerList.map(([id, meta]) => (
-                      <option key={id} value={id}>
-                        {meta.name}
+                    {providers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
                       </option>
                     ))}
                   </select>
@@ -964,7 +1012,7 @@ export function CalculatorClient({
                     }
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-950"
                   >
-                    {(Object.entries(TASK_TYPE_LABELS) as Array<[TaskType, string]>).map(
+                    {(Object.entries(taskTypeLabels) as Array<[TaskType, string]>).map(
                       ([value, label]) => (
                         <option key={value} value={value}>
                           {label}
@@ -996,7 +1044,7 @@ export function CalculatorClient({
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-950"
                   >
                     {(
-                      Object.entries(QUALITY_REQUIREMENT_LABELS) as Array<
+                      Object.entries(qualityRequirementLabels) as Array<
                         [QualityRequirement, string]
                       >
                     ).map(([value, label]) => (
@@ -1094,10 +1142,11 @@ export function CalculatorClient({
 
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-6 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-600"
+            disabled={calculating}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-6 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-600 disabled:opacity-60"
           >
             <Calculator className="h-4 w-4" aria-hidden="true" />
-            Calculate Savings
+            {calculating ? "Calculating..." : "Calculate Savings"}
           </button>
         </div>
       </form>

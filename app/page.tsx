@@ -209,7 +209,7 @@ export default function HomePage() {
       {/* How it works */}
       <section
         id="how-it-works"
-        className="border-y border-slate-200 bg-slate-50/70"
+        className="below-fold border-y border-slate-200 bg-slate-50/70"
       >
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
           <div className="max-w-2xl">
@@ -277,7 +277,7 @@ export default function HomePage() {
       </section>
 
       {/* Supported Providers */}
-      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
+      <section className="below-fold mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
@@ -321,7 +321,7 @@ export default function HomePage() {
       {/* Methodology & Privacy */}
       <section
         id="methodology"
-        className="border-y border-slate-200 bg-slate-50/70"
+        className="below-fold border-y border-slate-200 bg-slate-50/70"
       >
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
           <div className="grid gap-8 md:grid-cols-2">
@@ -404,7 +404,7 @@ export default function HomePage() {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="mx-auto max-w-4xl px-4 py-14 sm:px-6 sm:py-16">
+      <section id="faq" className="below-fold mx-auto max-w-4xl px-4 py-14 sm:px-6 sm:py-16">
         <h2 className="text-2xl font-semibold tracking-tight text-navy-950">
           Frequently asked questions
         </h2>
