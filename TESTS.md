@@ -10,7 +10,7 @@ TokenPilot uses **Vitest** for unit and integration tests (with mocked external 
 
 ---
 
-## 1. Cost Engine Unit Tests (`tests/cost-engine.test.ts` — 16 tests)
+## 1. Cost Engine Unit Tests (`tests/cost-engine.test.ts` — 19 tests)
 
 | Test Case | What It Verifies |
 | :--- | :--- |
@@ -30,6 +30,9 @@ TokenPilot uses **Vitest** for unit and integration tests (with mocked external 
 | Invalid/extreme inputs | Unsupported model IDs throw descriptive errors; negative/NaN numbers clamp safely without fabricating volume. |
 | Single-request caching floor | `monthlyRequests === 1` yields `$0` caching savings because there are no repeat requests within TTL. |
 | High-volume scale guard | 5M requests × 100k tokens computes finite costs and keeps `optimizedMonthlyCost > 0` without overflow. |
+| Context-window feasibility guard | Blocks `<300k`-context downgrade and routing candidates (Groq 131k, Mistral Small/Ministral 256k) for 300k-token prompts and warns when current model context is exceeded. |
+| Post-lever router target selection | Proves 30% easy-request routing picks a cached model (`costAfterBatch` lower) over a lower-list-price non-cached model when prefixes repeat. |
+| Low-volume cache caveat & catalog audit | Verifies `<1,000 req/mo` TTL warning and asserts accounting reconciliation, non-negative bounds, and valid cache/batch rates across all 17 `MODEL_CATALOG` models. |
 
 ## 2. CSV Usage Import Tests (`tests/csv-import.test.ts` — 5 tests)
 

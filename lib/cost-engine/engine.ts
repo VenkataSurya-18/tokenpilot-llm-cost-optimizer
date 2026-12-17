@@ -351,11 +351,29 @@ export function optimizeWorkload(
     workload.batchEligiblePct
   );
 
-  // Evaluate Strategy 1B: Quality-safe full model downgrades (base cost <= current)
-  const eligibleModels = catalog.filter((candidate) => {
+  const totalTokensPerReq = avgInputTokens + avgOutputTokens;
+
+  // Evaluate Strategy 1B: Quality-safe & context-feasible full model downgrades
+  const qualityEligibleModels = catalog.filter((candidate) => {
     const placement = candidate.qualityByTask[workload.taskType];
     return meetsQualityRequirement(placement.tier, workload.qualityRequirement);
   });
+
+  const contextExcludedCount = qualityEligibleModels.filter(
+    (candidate) =>
+      candidate.id !== currentModel.id &&
+      candidate.contextWindow < totalTokensPerReq &&
+      computeRawMonthlyCost(
+        candidate,
+        monthlyRequests,
+        avgInputTokens,
+        avgOutputTokens
+      ) < currentMonthlyCost
+  ).length;
+
+  const eligibleModels = qualityEligibleModels.filter(
+    (candidate) => candidate.contextWindow >= totalTokensPerReq
+  );
 
   const candidateEvaluations = eligibleModels
     .filter((m) => m.id !== currentModel.id)
@@ -401,25 +419,45 @@ export function optimizeWorkload(
   } | null = null;
 
   if (workload.qualityRequirement !== "frontier") {
-    const cheaperSmallCandidates = catalog
-      .filter((m) => m.id !== currentModel.id)
-      .map((m) => ({
-        model: m,
-        baseCost: computeRawMonthlyCost(
+    const easyShare = ROUTING_EASY_SPLIT_PCT / 100;
+    const primaryShare = 1 - easyShare;
+
+    const cheaperSmallSlices = catalog
+      .filter(
+        (m) =>
+          m.id !== currentModel.id && m.contextWindow >= totalTokensPerReq
+      )
+      .filter(
+        (m) =>
+          computeRawMonthlyCost(
+            m,
+            monthlyRequests,
+            avgInputTokens,
+            avgOutputTokens
+          ) < currentMonthlyCost
+      )
+      .map((m) =>
+        evaluateSingleModelLevers(
           m,
-          monthlyRequests,
+          monthlyRequests * easyShare,
           avgInputTokens,
-          avgOutputTokens
-        ),
-      }))
-      .filter((entry) => entry.baseCost < currentMonthlyCost)
-      .sort((a, b) => a.baseCost - b.baseCost);
+          avgOutputTokens,
+          workload.repeatedPrefixPct,
+          workload.batchEligiblePct
+        )
+      )
+      .sort((a, b) => {
+        if (a.costAfterBatch !== b.costAfterBatch) {
+          return a.costAfterBatch - b.costAfterBatch;
+        }
+        return (
+          qualityRankScore(b.model.qualityByTask[workload.taskType].tier) -
+          qualityRankScore(a.model.qualityByTask[workload.taskType].tier)
+        );
+      });
 
-    const routingSmall = cheaperSmallCandidates[0]?.model;
-    if (routingSmall) {
-      const easyShare = ROUTING_EASY_SPLIT_PCT / 100;
-      const primaryShare = 1 - easyShare;
-
+    const bestEasySlice = cheaperSmallSlices[0];
+    if (bestEasySlice) {
       const primarySlice = evaluateSingleModelLevers(
         currentModel,
         monthlyRequests * primaryShare,
@@ -428,30 +466,22 @@ export function optimizeWorkload(
         workload.repeatedPrefixPct,
         workload.batchEligiblePct
       );
-      const easySlice = evaluateSingleModelLevers(
-        routingSmall,
-        monthlyRequests * easyShare,
-        avgInputTokens,
-        avgOutputTokens,
-        workload.repeatedPrefixPct,
-        workload.batchEligiblePct
-      );
 
-      const combinedBase = primarySlice.baseCost + easySlice.baseCost;
+      const combinedBase = primarySlice.baseCost + bestEasySlice.baseCost;
       const routingSavings = Math.max(0, currentMonthlyCost - combinedBase);
       const cachingSavings =
-        primarySlice.cachingSavings + easySlice.cachingSavings;
-      const batchSavings = primarySlice.batchSavings + easySlice.batchSavings;
+        primarySlice.cachingSavings + bestEasySlice.cachingSavings;
+      const batchSavings = primarySlice.batchSavings + bestEasySlice.batchSavings;
       const costAfterBatch =
-        primarySlice.costAfterBatch + easySlice.costAfterBatch;
+        primarySlice.costAfterBatch + bestEasySlice.costAfterBatch;
 
       routingEval = {
-        smallModel: routingSmall,
+        smallModel: bestEasySlice.model,
         routingSavings,
         cachingSavings,
         batchSavings,
         costAfterBatch,
-        notes: [...primarySlice.notes, ...easySlice.notes],
+        notes: [...primarySlice.notes, ...bestEasySlice.notes],
       };
     }
   }
@@ -599,9 +629,14 @@ export function optimizeWorkload(
       pricingUrl: ev.model.pricingUrl,
     }));
 
+  const contextNote =
+    contextExcludedCount > 0
+      ? ` (${contextExcludedCount} cheaper model${contextExcludedCount === 1 ? "" : "s"} excluded because context window is below ${Math.round(totalTokensPerReq).toLocaleString("en-US")} tokens)`
+      : "";
+
   const fewerThanThreeReason =
     topAlternatives.length < 3
-      ? `Only ${topAlternatives.length} alternative model${topAlternatives.length === 1 ? "" : "s"} in the verified catalog satisfy "${QUALITY_REQUIREMENT_LABELS[workload.qualityRequirement]}" for ${TASK_TYPE_LABELS[workload.taskType].toLowerCase()} at a lower cost than ${currentModel.displayName}.`
+      ? `Only ${topAlternatives.length} alternative model${topAlternatives.length === 1 ? "" : "s"} in the verified catalog satisfy "${QUALITY_REQUIREMENT_LABELS[workload.qualityRequirement]}" for ${TASK_TYPE_LABELS[workload.taskType].toLowerCase()} at a lower cost than ${currentModel.displayName}${contextNote}.`
       : null;
 
   const monthlySavings = Math.max(0, currentMonthlyCost - optimizedMonthlyCost);
@@ -623,6 +658,28 @@ export function optimizeWorkload(
   const warnings: string[] = [
     "Quality tiers reflect public benchmarks and engineering judgment—validate any model change on representative production prompts before switching.",
   ];
+
+  if (totalTokensPerReq > currentModel.contextWindow) {
+    warnings.push(
+      `Average request size (${Math.round(totalTokensPerReq).toLocaleString("en-US")} tokens) exceeds ${currentModel.displayName}'s ${currentModel.contextWindow.toLocaleString("en-US")}-token context window; verify chunking or truncate inputs.`
+    );
+  }
+
+  if (cachingSavings > 0 && monthlyRequests < 1_000) {
+    warnings.push(
+      "Monthly volume is below 1,000 requests/mo; 5m–30m ephemeral prompt caches may see lower hit rates unless requests arrive in bursts."
+    );
+  }
+
+  if (
+    (recommendedModel.id === "claude-haiku-5-5" ||
+      currentModel.id === "claude-haiku-5-5") &&
+    avgInputTokens > 100_000
+  ) {
+    warnings.push(
+      "Claude Haiku 5.5 prompts exceeding 100k input tokens may incur Anthropic's tiered long-context pricing."
+    );
+  }
 
   if (
     recommendedModel.id === "gemini-3.8-flash" ||

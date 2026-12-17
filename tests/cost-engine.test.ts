@@ -377,4 +377,171 @@ describe("Deterministic Cost Engine", () => {
     expect(result.optimizedMonthlyCost).toBeGreaterThan(0);
     expect(result.monthlySavings).toBeLessThanOrEqual(result.currentMonthlyCost);
   });
+
+  it("excludes models whose context window is smaller than avgInputTokens + avgOutputTokens", () => {
+    // 260,000 + 40,000 = 300,000 tokens exceeds Groq 131k AND Mistral Small/Ministral 256k windows
+    const longContextResult = optimizeWorkload(
+      baseWorkload({
+        providerId: "openai",
+        modelId: "gpt-6.3-astra",
+        monthlyRequests: 10_000,
+        avgInputTokens: 260_000,
+        avgOutputTokens: 40_000,
+        taskType: "rag",
+        qualityRequirement: "cheapest",
+      })
+    );
+
+    expect(longContextResult.recommendedModel.contextWindow).toBeGreaterThanOrEqual(
+      300_000
+    );
+    for (const alt of longContextResult.topAlternatives) {
+      expect(getModelById(alt.modelId)!.contextWindow).toBeGreaterThanOrEqual(
+        300_000
+      );
+    }
+
+    // When the current model itself is exceeded, surface a context-window warning
+    const overflowResult = optimizeWorkload(
+      baseWorkload({
+        providerId: "groq",
+        modelId: "llama-3.1-8b-instant",
+        monthlyRequests: 5_000,
+        avgInputTokens: 150_000,
+        avgOutputTokens: 20_000,
+        taskType: "rag",
+        qualityRequirement: "cheapest",
+      })
+    );
+    expect(
+      overflowResult.warnings.some((w) =>
+        w.includes("exceeds Llama 3.1 8B Instant")
+      )
+    ).toBe(true);
+  });
+
+  it("chooses the routing target with the lowest post-caching/batch cost on the 30% slice", () => {
+    const frontierModel = getModelById("gpt-6.3-astra")!;
+    const noCacheSmall = {
+      ...getModelById("gpt-6-luna")!,
+      id: "small-no-cache",
+      displayName: "Small No Cache",
+      inputPer1M: 0.2,
+      outputPer1M: 0.5,
+      caching: {
+        supported: false,
+        type: "none" as const,
+        readPer1M: null,
+        writePer1M: null,
+        minTokens: 0,
+        ttlNote: "None",
+        cacheHitAssumptionPct: 0,
+        writeAmortizationNote: "None",
+      },
+      batch: {
+        supported: false,
+        inputPer1M: null,
+        outputPer1M: null,
+        stacksWithCaching: false,
+        note: "None",
+      },
+    };
+    const cachedSmall = {
+      ...getModelById("gpt-6-luna")!,
+      id: "small-with-cache",
+      displayName: "Small With Cache",
+      inputPer1M: 0.25,
+      outputPer1M: 0.5,
+      caching: {
+        supported: true,
+        type: "automatic" as const,
+        readPer1M: 0.02,
+        writePer1M: 0.25,
+        minTokens: 1024,
+        ttlNote: "30m automatic cache",
+        cacheHitAssumptionPct: 80,
+        writeAmortizationNote: "80% hit assumption",
+      },
+      batch: {
+        supported: false,
+        inputPer1M: null,
+        outputPer1M: null,
+        stacksWithCaching: false,
+        note: "None",
+      },
+    };
+
+    // High repeated prefix makes small-with-cache strictly cheaper after caching despite higher list input price
+    const result = optimizeWorkload(
+      baseWorkload({
+        providerId: "openai",
+        modelId: "gpt-6.3-astra",
+        monthlyRequests: 100_000,
+        avgInputTokens: 10_000,
+        avgOutputTokens: 200,
+        taskType: "chat",
+        qualityRequirement: "good_enough",
+        repeatedPrefixPct: 90,
+        batchEligiblePct: 0,
+      }),
+      [frontierModel, noCacheSmall, cachedSmall]
+    );
+
+    expect(result.allocationStrategy).toBe("routing");
+    expect(result.recommendedModel.id).toBe("small-with-cache");
+  });
+
+  it("warns on low-volume caching TTL assumptions and verifies pricing invariants across all 17 models", () => {
+    const opus = getModelById("claude-opus-5-5")!;
+    const lowVol = optimizeWorkload(
+      baseWorkload({
+        providerId: "anthropic",
+        modelId: "claude-opus-5-5",
+        monthlyRequests: 250,
+        avgInputTokens: 4000,
+        avgOutputTokens: 400,
+        repeatedPrefixPct: 75,
+        qualityRequirement: "frontier",
+      }),
+      [opus]
+    );
+    expect(
+      lowVol.warnings.some((w) => w.includes("below 1,000 requests/mo"))
+    ).toBe(true);
+
+    // Every catalog model must satisfy strict accounting and pricing sanity rules
+    for (const model of MODEL_CATALOG) {
+      expect(model.contextWindow).toBeGreaterThanOrEqual(128_000);
+      expect(model.inputPer1M).toBeGreaterThan(0);
+      expect(model.outputPer1M).toBeGreaterThan(0);
+      if (model.caching.supported) {
+        expect(model.caching.readPer1M).not.toBeNull();
+        expect(model.caching.readPer1M!).toBeLessThan(model.inputPer1M);
+      }
+      if (model.batch.supported) {
+        expect(model.batch.inputPer1M!).toBeLessThanOrEqual(model.inputPer1M);
+        expect(model.batch.outputPer1M!).toBeLessThanOrEqual(model.outputPer1M);
+      }
+
+      const res = optimizeWorkload(
+        baseWorkload({
+          providerId: model.providerId,
+          modelId: model.id,
+          monthlyRequests: 50_000,
+          avgInputTokens: 3000,
+          avgOutputTokens: 500,
+          repeatedPrefixPct: 60,
+          batchEligiblePct: 40,
+          taskType: "rag",
+          qualityRequirement: "good_enough",
+        })
+      );
+      const leverSum = res.levers.reduce((sum, l) => sum + l.monthlySavings, 0);
+      expect(leverSum).toBeCloseTo(res.monthlySavings, 8);
+      expect(res.optimizedMonthlyCost).toBeLessThanOrEqual(
+        res.providerOptimizedMonthlyCost
+      );
+      expect(res.optimizedMonthlyCost).toBeGreaterThanOrEqual(0);
+    }
+  });
 });

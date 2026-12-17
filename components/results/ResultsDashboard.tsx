@@ -354,6 +354,7 @@ export function ResultsDashboard({
                         <th className="px-3 py-2 font-medium">Model</th>
                         <th className="px-3 py-2 font-medium">List Price / 1M</th>
                         <th className="px-3 py-2 font-medium">Quality Tier</th>
+                        <th className="px-3 py-2 font-medium">Projected / mo</th>
                         <th className="px-3 py-2 font-medium">Savings vs Current</th>
                         <th className="px-3 py-2 font-medium">Trade-off</th>
                         <th className="px-3 py-2 font-medium">Source</th>
@@ -375,6 +376,9 @@ export function ResultsDashboard({
                             <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-800">
                               {QUALITY_TIER_LABELS[alt.qualityTier]}
                             </span>
+                          </td>
+                          <td className="px-3 py-2.5 font-mono text-navy-950 tabular-nums">
+                            {formatUsd(alt.projectedMonthlyCost)}/mo
                           </td>
                           <td className="px-3 py-2.5 font-mono font-semibold text-emerald-700 tabular-nums">
                             {formatUsd(alt.monthlySavingsVsCurrent)}/mo

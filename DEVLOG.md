@@ -30,3 +30,14 @@
 - **Bonus #2 — Downloadable Audit Report (`lib/export/markdown-report.ts`):** Added one-click `.md` audit export and print-ready PDF styling (`print:hidden`) in `ResultsDashboard.tsx`.
 - **Retrospective Drafted:** Completed all five 150–400 word sections in `RETRO.md` based on genuine bugs, reversals, and AI-assisted development workflow observed across Days 1–2.
 - **Documentation & Live Screenshot Audit:** Updated `ARCHITECTURE.md`, `PROMPTS.md`, `TESTS.md`, `README.md`, and `BUILD_LOG.md`; verified all 17 models across `PRICING_SOURCES.md` and `MODEL_TIERS.md`; captured 5 screenshots directly from the deployed Vercel site; and isolated `playwright.config.ts` `webServer.env` so local E2E runs stay deterministic even when `.env.local` has live Supabase credentials.
+
+## 2026-12-17 — Day 3 Implementation Progress
+
+### Completed Today
+- **Pricing Catalog Cross-Verification:** Audited all 17 models' `contextWindow`, `inputPer1M`, `outputPer1M`, prompt caching write/read rates, `minTokens`, and batch discount rates in `lib/pricing/catalog.ts` against `PRICING_SOURCES.md`.
+- **Context-Window Feasibility & Routing Fixes (`lib/cost-engine/engine.ts`):**
+  - Fixed a bug where long-context prompts (`avgInputTokens + avgOutputTokens` > `131k` or `256k`) could be recommended for downgrade or 30% routing onto smaller-context models (`llama-3.1-8b-instant`, `mistral-small-4`). Excluded under-sized models, explained exclusions in `fewerThanThreeReason`, and added overflow and Haiku `>100k` tiered-pricing warnings.
+  - Upgraded 30% easy-request router candidate selection to rank feasible models by post-caching/batch slice cost (`evaluateSingleModelLevers`) instead of naive raw list rates alone.
+  - Added a low-volume (`<1,000 req/mo`) ephemeral cache TTL caveat so low-burst teams receive honest cache assumptions.
+- **Results UI & Markdown Export Clarity (`ResultsDashboard.tsx`, `lib/export/markdown-report.ts`):** Added the `Projected / mo` column alongside `Savings vs Current` in the alternatives comparison table and Markdown audit export.
+- **Automated Tests:** Added 3 cost-engine tests in `tests/cost-engine.test.ts` (context-window guard, post-lever routing choice, low-volume TTL warning + 17-model catalog invariant check), bringing total tests to **39 Vitest + 5 Playwright E2E**.

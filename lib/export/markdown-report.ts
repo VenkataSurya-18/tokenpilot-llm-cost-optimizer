@@ -60,11 +60,11 @@ export function buildMarkdownAuditReport(
 
     if (w.topAlternatives.length > 0) {
       lines.push("", "**Top Eligible Alternatives:**", "");
-      lines.push("| Model | List Price / 1M | Tier | Savings vs Current | Source |");
-      lines.push("| :--- | :--- | :--- | ---: | :--- |");
+      lines.push("| Model | List Price / 1M | Tier | Projected / mo | Savings vs Current | Source |");
+      lines.push("| :--- | :--- | :--- | ---: | ---: | :--- |");
       for (const alt of w.topAlternatives) {
         lines.push(
-          `| ${alt.displayName} (${alt.providerName}) | $${alt.inputPer1M.toFixed(2)} in / $${alt.outputPer1M.toFixed(2)} out | ${alt.qualityTier} | ${formatUsd(alt.monthlySavingsVsCurrent)}/mo | ${alt.pricingUrl} |`
+          `| ${alt.displayName} (${alt.providerName}) | $${alt.inputPer1M.toFixed(2)} in / $${alt.outputPer1M.toFixed(2)} out | ${alt.qualityTier} | ${formatUsd(alt.projectedMonthlyCost)}/mo | ${formatUsd(alt.monthlySavingsVsCurrent)}/mo | ${alt.pricingUrl} |`
         );
       }
     } else if (w.fewerThanThreeReason) {
