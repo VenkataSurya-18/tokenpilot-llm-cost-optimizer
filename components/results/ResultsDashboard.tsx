@@ -156,7 +156,8 @@ export function ResultsDashboard({
                   year: "numeric",
                   month: "short",
                   day: "numeric",
-                })}`
+                  timeZone: "UTC",
+                })} UTC`
               : ""}
             {publicMode ? " · Contact details stripped for privacy" : ""}
           </p>
