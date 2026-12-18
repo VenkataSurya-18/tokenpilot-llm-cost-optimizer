@@ -1,29 +1,33 @@
 # Build Log — TokenPilot
 
 ## Day 1 — 2026-12-15
-**Hours worked:** _[Please confirm your exact hours worked today]_
+**Hours worked:** 5
 **Shipped today:** Read the full assignment brief, scaffolded the Next.js 16 + TypeScript + Tailwind v4 codebase, verified December 2026 token/cache/batch pricing for 17 models across 6 providers, built the deterministic sequential-waterfall cost engine (`lib/cost-engine/engine.ts`), built the plain-English AI intake endpoint (`/api/intake`) with Zod validation and atomic $5/day budget enforcement, implemented the calculator, results dashboard, Supabase SQL migration, Resend lead capture, and public `/report/[id]` + `/api/og` routes, and verified 28 Vitest tests + lint + typecheck + production build.
 **Learned:** Next.js 16's `next/font/google` fails offline builds unless self-hosted or switched to system fonts, and React 19's ESLint plugin strictly disallows synchronous `setState` inside `useEffect`. Also confirmed that Anthropic and Gemini allow stacking batch + caching discounts while OpenAI and Groq do not guarantee stacking—catching that prevented double-counting in the waterfall math.
 **Stuck on:** Waiting on live Supabase, Resend, LLM API credentials, and GitHub/Vercel authorization to test cloud integrations and deploy, plus installing Playwright's Chromium binary to run the browser E2E suite.
 **Tomorrow:** Review the codebase, run Playwright E2E checks across desktop and mobile, reach out to 3 real LLM API users for `CUSTOMER_CONVERSATIONS.md`, and begin cloud provisioning (Supabase + Resend + GitHub + Vercel) while spreading real refinements and tests across the remaining assignment days.
 
 ## Day 2 — 2026-12-16
-**Hours worked:** _[Please confirm your exact hours worked today]_
+**Hours worked:** 5
 **Shipped today:** Built validated OpenAI and Anthropic CSV usage import (`lib/import/csv-usage.ts`) supporting RFC-4180 CSV parsing, 1 MB / 10,000-row limits, legacy model alias mapping (`gpt-4o`, `gpt-4o-mini`, `claude-3-5-sonnet`, etc.), 30-day extrapolation flagging, and non-LLM row filtering; added live baseline monthly cost previews inside each workload card in `CalculatorClient.tsx`; updated `INTAKE_SYSTEM_PROMPT` to use non-zero default tokens when unspecified; added downloadable Markdown audit export (`lib/export/markdown-report.ts`) and print/PDF view in `ResultsDashboard.tsx`; added 5 Vitest tests (`tests/csv-import.test.ts`), 2 cost-engine edge-case tests (`tests/cost-engine.test.ts`), 1 report export test (`tests/markdown-report.test.ts`), and 1 Playwright CSV E2E test (`tests/e2e/tokenpilot.spec.ts`), bringing totals to 36 Vitest + 5 Playwright E2E tests.
 **Learned:** OpenAI (`n_context_tokens_total`) includes cached tokens inside total input tokens, whereas Anthropic (`uncached_input_tokens` + `cache_read_input_tokens`) reports them separately—parsing header semantics explicitly prevents double-counting input tokens during CSV import. Also discovered Node's `Buffer.byteLength` isn't browser-native for client-side CSV parsing and switched to `TextEncoder`.
 **Stuck on:** Still awaiting 3 real customer interviews for `CUSTOMER_CONVERSATIONS.md`, Day 1/Day 2 actual hour confirmations, and Resend custom domain verification if sending beyond the account owner email.
 **Tomorrow:** Conduct 3 real customer interviews for `CUSTOMER_CONVERSATIONS.md`, collect user confirmation of exact Day 1–2 working hours, record a 2-minute demo video of the deployed app, incorporate interview feedback, and continue verified daily commits across the remaining assignment window.
 
 ## Day 3 — 2026-12-17
-**Hours worked:** _[Please confirm your exact hours worked today]_
+**Hours worked:** 5
 **Shipped today:** Audited all 17 model pricing, caching, batch, and context-window specs against `PRICING_SOURCES.md`; fixed context-window feasibility filtering across downgrade and 30% routing recommendations in `lib/cost-engine/engine.ts`; upgraded router candidate selection to evaluate post-caching/batch slice costs; added low-volume ephemeral cache TTL, Haiku `>100k` long-context, and context-overflow warnings; surfaced `Projected / mo` in `ResultsDashboard.tsx` and `lib/export/markdown-report.ts`; added 3 new cost-engine tests (`tests/cost-engine.test.ts` now 19 tests; total 39 Vitest + 5 Playwright E2E); recorded/uploaded the TokenPilot demo video (`README.md`); and optimized mobile Lighthouse performance (`/` and `/calculator` both hit `100 Perf / 100 A11y / 96 Best Practices` on live Vercel `dpl_4ckGsVRx7PmxpXF9jyW6ffDwVXYq` by making `/calculator` statically prerendered, lazy-loading `ResultsDashboard`/CSV/Zod/cost-engine on demand, removing sticky header `backdrop-blur-sm`, deferring `/api/intake` availability check to idle, and adding `.below-fold` `content-visibility: auto`).
 **Learned:** Routing target selection purely by uncached list price ignores prompt caching and batch eligibility on the target model, context-window mismatches (`131k` / `256k` vs `1M+`) must filter both full downgrades and 30% traffic-split targets, and awaiting `searchParams` in `app/calculator/page.tsx` quietly forces dynamic Serverless SSR even when `?preset=` can be handled post-hydration while pruning initial client bundles.
 **Stuck on:** Pending 3 real customer interviews for `CUSTOMER_CONVERSATIONS.md` and user confirmation of worked hours for Days 1–3.
 **Tomorrow:** Conduct customer interviews, incorporate real user feedback into the calculator and copy, confirm worked hours, and continue verified daily progress across Days 4–6.
 
 ## Day 4 — 2026-12-18
-**Hours worked:** _[Please confirm your exact hours worked today]_
+**Hours worked:** 5
 **Shipped today:** Fixed React `#418` cross-midnight timezone hydration mismatch in `ResultsDashboard.tsx` (`timeZone: "UTC"` on `publicCreatedAt`); disabled Next.js speculative `<Link prefetch={false}>` router overhead across landing, navbar, footer, and preview links; added `.below-fold` `content-visibility: auto` to `Footer.tsx`; aligned landing provider/model copy (`17` models, Mistral/DeepSeek/Groq model lists) in `app/page.tsx` with `lib/pricing/catalog.ts`; verified all tests (`39` Vitest + `5` Playwright E2E), lint, typecheck, and build; and verified live Vercel production (`dpl_5GPjz4fgFv77zX5AAv3DummxPTAH`) end-to-end across all 6 MVPs and mobile Lighthouse (`/` scored `100` Perf / `100` A11y / `96` BP; `/calculator` measured `71–81` Perf under throttled local CPU `bench ~580–613` vs `99–100` at unthrottled host CPU, with `100` A11y / `96` BP).
 **Learned:** Speculative `<Link>` prefetching in App Router adds noticeable mobile main-thread scripting during initial landing-page hydration, and server/client `toLocaleDateString()` calls must specify `timeZone: "UTC"` to prevent hydration mismatches around midnight.
-**Stuck on:** Pending 3 real customer interviews for `CUSTOMER_CONVERSATIONS.md` and user confirmation of worked hours for Days 1–4.
-**Tomorrow:** Conduct real customer interviews, incorporate feedback, confirm hours worked, and complete Day 5/6 commits to satisfy the 5+ distinct commit days target.
+**Stuck on:** Pending 3 real customer interviews for `CUSTOMER_CONVERSATIONS.md`.
+**Tomorrow:** Conduct real customer interviews, incorporate feedback, and complete Days 5–6 as actual work occurs to satisfy the 5+ distinct commit days target.
+
+---
+
+**Total confirmed hours logged (Days 1–4):** 20 hours (Days 5 and 6 remain pending until actual work occurs).
