@@ -34,17 +34,17 @@ const PROVIDERS = [
   },
   {
     name: "Mistral AI",
-    models: "Mistral Large 4, Medium 3.5, Small 4 / Ministral",
+    models: "Mistral Large 4, Mistral Small 4, Ministral 3 (3B)",
     url: "https://mistral.ai/pricing",
   },
   {
     name: "DeepSeek",
-    models: "DeepSeek V4 Pro, DeepSeek Flash, DeepSeek Chat",
+    models: "DeepSeek V4 Pro, DeepSeek Flash",
     url: "https://api-docs.deepseek.com/quick_start/pricing",
   },
   {
     name: "Groq (Open-Weight)",
-    models: "Llama 4 Maverick, Llama 4 Scout, Llama 3.1 8B",
+    models: "Llama 3.3 70B Versatile, Llama 4 Maverick 17B, Llama 3.1 8B Instant",
     url: "https://groq.com/pricing",
   },
 ];
@@ -145,6 +145,7 @@ export default function HomePage() {
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <Link
                 href="/calculator"
+                prefetch={false}
                 className="inline-flex items-center gap-2 rounded-lg bg-navy-950 px-5 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-navy-800"
               >
                 Calculate My Savings
@@ -152,6 +153,7 @@ export default function HomePage() {
               </Link>
               <Link
                 href="/calculator?preset=support-stack"
+                prefetch={false}
                 className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-navy-950 transition-colors hover:bg-slate-50"
               >
                 Try an Example
@@ -190,7 +192,7 @@ export default function HomePage() {
               Most product teams wire up one flagship model to ship fast, then
               send classification, tagging, and high-prefix RAG traffic through
               the exact same endpoint. Prompt caching goes unconfigured, nightly
-              jobs pay real-time rates, and nobody has time to audit 18 models
+              jobs pay real-time rates, and nobody has time to audit 17 models
               across six providers.
             </p>
             <p className="mt-3 text-sm leading-relaxed text-slate-600">
@@ -430,6 +432,7 @@ export default function HomePage() {
           </div>
           <Link
             href="/calculator"
+            prefetch={false}
             className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-navy-950 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-navy-800"
           >
             Calculate My Savings

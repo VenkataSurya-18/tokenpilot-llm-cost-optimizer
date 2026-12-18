@@ -148,6 +148,7 @@ export function InteractiveSamplePreview({
           </p>
           <Link
             href={`/calculator?preset=${selected.slug}`}
+            prefetch={false}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:text-navy-950 hover:underline"
           >
             Open this preset in the calculator

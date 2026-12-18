@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-slate-50">
+    <footer className="below-fold border-t border-slate-200 bg-slate-50">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="grid gap-8 md:grid-cols-3">
           <div>
@@ -24,25 +24,26 @@ export function Footer() {
             </p>
             <ul className="mt-3 space-y-2 text-sm text-slate-700">
               <li>
-                <Link href="/calculator" className="hover:text-navy-950 hover:underline">
+                <Link href="/calculator" prefetch={false} className="hover:text-navy-950 hover:underline">
                   Cost Calculator &amp; AI Intake
                 </Link>
               </li>
               <li>
                 <Link
                   href="/calculator?preset=support-stack"
+                  prefetch={false}
                   className="hover:text-navy-950 hover:underline"
                 >
                   Interactive Support Stack Example
                 </Link>
               </li>
               <li>
-                <Link href="/#methodology" className="hover:text-navy-950 hover:underline">
+                <Link href="/#methodology" prefetch={false} className="hover:text-navy-950 hover:underline">
                   Sequential Waterfall Math
                 </Link>
               </li>
               <li>
-                <Link href="/#faq" className="hover:text-navy-950 hover:underline">
+                <Link href="/#faq" prefetch={false} className="hover:text-navy-950 hover:underline">
                   Privacy &amp; Accuracy FAQ
                 </Link>
               </li>

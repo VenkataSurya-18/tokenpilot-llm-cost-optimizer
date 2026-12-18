@@ -34,24 +34,28 @@ export function Navbar() {
         >
           <Link
             href="/#how-it-works"
+            prefetch={false}
             className="hidden text-sm font-medium text-slate-600 transition-colors hover:text-navy-950 sm:inline-block"
           >
             Methodology
           </Link>
           <Link
             href="/#faq"
+            prefetch={false}
             className="hidden text-sm font-medium text-slate-600 transition-colors hover:text-navy-950 sm:inline-block"
           >
             FAQ
           </Link>
           <Link
             href="/calculator?preset=support-stack"
+            prefetch={false}
             className="hidden rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-navy-950 md:inline-block"
           >
             Try Example
           </Link>
           <Link
             href="/calculator"
+            prefetch={false}
             className="rounded-lg bg-navy-950 px-3.5 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-navy-800"
           >
             Calculate Savings
