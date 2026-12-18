@@ -19,14 +19,19 @@
 
 ---
 
-## Conversation 1 — [PENDING REAL INTERVIEW]
-- **Name / Initials:** _Pending_
-- **Role:** _Pending_
-- **Company Stage:** _Pending_
-- **Approx. Monthly LLM Spend:** _Pending_
-- **Direct Quotes (3+ required):** _Pending_
-- **Most Surprising Insight:** _Pending_
-- **What Changed in the Product:** _Pending_
+## Conversation 1 — AVya IT Company *(Non-API Payer / Incomplete Details)*
+- **Name / Initials:** Vyait (AVya IT Company)
+- **Role:** Software Engineer
+- **Company Stage:** Established IT company *(exact stage/size not specified)*
+- **Duration:** 10 minutes
+- **AI Tool & Access:** Claude AI (provided by his company)
+- **Approx. Monthly LLM Spend:** Not provided (direct paid LLM API usage/spend unconfirmed)
+- **Summary of Real Notes:** Demonstrated TokenPilot and asked for feedback. Vyait appreciated the overall project functionality, encouraged continuing to work on and improve it regularly, and wished me "Good luck." No specific feature change requests or monthly API expenditure details were provided.
+- **Direct Quotes Provided:**
+  1. `"Good luck."`
+  *(Only 1 verbatim quote captured; 3+ verbatim quotes and API-payer billing details are required for a complete assignment entry.)*
+- **Most Surprising Insight:** Confirmed that an engineer using a company-provided Claude chat seat may have zero visibility into token-level API spend or caching/batch billing mechanics.
+- **What Changed in the Product:** None from this conversation (no specific feature improvements were requested).
 
 ## Conversation 2 — [PENDING REAL INTERVIEW]
 - **Name / Initials:** _Pending_
