@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
   let body: unknown;
   try {
     const raw = await request.text();
-    if (raw.length > 32_768) {
+    if (Buffer.byteLength(raw, "utf8") > 32_768) {
       return NextResponse.json(
         { ok: false, message: "Request payload too large." },
         { status: 413 }
@@ -43,7 +43,12 @@ export async function POST(request: NextRequest) {
         ok: false,
         message: "Rate limit exceeded while saving reports. Try again shortly.",
       },
-      { status: 429 }
+      {
+        status: 429,
+        headers: {
+          "Retry-After": "900",
+        },
+      }
     );
   }
 

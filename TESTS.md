@@ -57,7 +57,7 @@ TokenPilot uses **Vitest** for unit and integration tests (with mocked external 
 | Retry & fallback behavior | Uses mocked `fetch` to prove 1 retry on malformed JSON and clean `AiIntakeError` fallback on persistent HTTP 500. |
 | Prompt injection neutralization | Verifies `</untrusted_workload_description>` breakout tags are stripped before prompt interpolation. |
 
-## 4. Security, Budget, Privacy & Route Handler Tests (`tests/security-and-reports.test.ts` — 6 tests)
+## 4. Security, Budget, Privacy & Route Handler Tests (`tests/security-and-reports.test.ts` — 11 tests)
 
 | Test Case | What It Verifies |
 | :--- | :--- |
@@ -67,6 +67,11 @@ TokenPilot uses **Vitest** for unit and integration tests (with mocked external 
 | Lead validation | Validates email formatting/normalization and rejects malformed email addresses. |
 | `/api/intake` no-key fallback | Verifies HTTP 503 with `fallbackToManual: true` when `LLM_API_KEY` is unconfigured. |
 | `/api/leads` email-skipped resilience | Verifies report link stays accessible and returns honest `emailStatus: "skipped"` when `RESEND_API_KEY` is absent. |
+| Payload size & malformed JSON guards | Verifies HTTP `413` over 8 KB on `/api/intake` and HTTP `400` on invalid JSON payloads in `/api/reports`. |
+| Route `429` rate limit + `Retry-After` | Exhausts the 10-request window on `/api/leads` and asserts HTTP `429` with `Retry-After: 900`. |
+| Database lookup failure resilience (`503`) | Simulates a rejected database query holding a secret token and confirms `/api/leads` returns safe `503` JSON while redacting the secret from logs. |
+| Log & credential redaction | Verifies `redactForLog` masks case-insensitive secret keys, emails, `gsk_`, and `Bearer` substrings. |
+| Control-char & whitespace validation | Verifies `workloadInputSchema` and `intakeRequestSchema` sanitize control characters and reject whitespace-padded short descriptions and cross-provider mismatches. |
 
 ## 5. Markdown Report Exporter Tests (`tests/markdown-report.test.ts` — 1 test)
 
@@ -84,6 +89,6 @@ TokenPilot uses **Vitest** for unit and integration tests (with mocked external 
 
 ## Latest Observed Results
 
-- **Vitest (`npm run test`):** 5 test files passed, **36 / 36 tests passed** (`cost-engine.test.ts` 16, `ai-intake.test.ts` 8, `csv-import.test.ts` 5, `security-and-reports.test.ts` 6, `markdown-report.test.ts` 1).
+- **Vitest (`npm run test`):** 5 test files passed, **44 / 44 tests passed** (`cost-engine.test.ts` 19, `ai-intake.test.ts` 8, `csv-import.test.ts` 5, `security-and-reports.test.ts` 11, `markdown-report.test.ts` 1).
 - **Playwright (`npm run test:e2e -- --project=chromium --workers=1`):** **5 / 5 E2E tests passed** (`15.2s`) against the compiled production Next.js server (`navigates from landing page`, `calculates multi-workload savings, persists in localStorage, and opens public report`, `reviews AI-extracted inferred fields before calculating and handles fallback`, `renders cleanly without horizontal overflow on mobile viewport`, `imports sample OpenAI usage CSV and validates uploaded CSV errors`).
 - **Limitations:** Automated Vitest and Playwright E2E suites use deterministic mocks for external email/LLM APIs in CI (`ALLOW_LOCAL_FALLBACK=true` for local Playwright runs); live Supabase, Groq, and Resend integrations were separately verified end-to-end against the deployed Vercel application.

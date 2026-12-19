@@ -14,7 +14,14 @@ function formatUsd(amount: number): string {
 
 export async function GET(request: NextRequest) {
   const reportId = request.nextUrl.searchParams.get("id");
-  const report = reportId ? await getPublicReportById(reportId) : null;
+  let report = null;
+  if (reportId && /^[A-Za-z0-9_-]{12,40}$/.test(reportId)) {
+    try {
+      report = await getPublicReportById(reportId);
+    } catch {
+      report = null;
+    }
+  }
 
   const monthlySavings = report
     ? formatUsd(report.portfolio.totalMonthlySavings)

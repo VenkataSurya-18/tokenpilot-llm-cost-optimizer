@@ -41,14 +41,22 @@ export const WORKLOAD_FIELD_KEYS = [
 
 const VALID_MODEL_IDS = new Set(MODEL_CATALOG.map((m) => m.id));
 
+function stripControlChars(value: string): string {
+  return value.replace(/[\u0000-\u001F\u007F]/g, " ").trim();
+}
+
 export const workloadInputSchema = z
   .object({
-    id: z.string().min(1).max(64),
+    id: z.string().trim().min(1).max(64),
     name: z
       .string()
-      .trim()
-      .min(1, "Workload name is required")
-      .max(80, "Workload name must be 80 characters or fewer"),
+      .transform(stripControlChars)
+      .pipe(
+        z
+          .string()
+          .min(1, "Workload name is required")
+          .max(80, "Workload name must be 80 characters or fewer")
+      ),
     providerId: z.enum(PROVIDER_IDS),
     modelId: z
       .string()
@@ -82,7 +90,9 @@ export const workloadInputSchema = z
       .finite("Batch-eligible % must be a valid number")
       .min(0, "Batch-eligible % must be between 0 and 100")
       .max(100, "Batch-eligible % must be between 0 and 100"),
-    inferredFields: z.record(z.string(), z.boolean()).optional(),
+    inferredFields: z
+      .partialRecord(z.enum(WORKLOAD_FIELD_KEYS), z.boolean())
+      .optional(),
     unknownFields: z.array(z.enum(WORKLOAD_FIELD_KEYS)).optional(),
   })
   .superRefine((data, ctx) => {
@@ -104,9 +114,13 @@ export const workloadArraySchema = z
 export const intakeRequestSchema = z.object({
   description: z
     .string()
-    .trim()
-    .min(10, "Please describe your workload in at least 10 characters.")
-    .max(2500, "Workload description must be 2,500 characters or fewer."),
+    .transform((val) => stripControlChars(val).replace(/\s+/g, " "))
+    .pipe(
+      z
+        .string()
+        .min(10, "Please describe your workload in at least 10 characters.")
+        .max(2500, "Workload description must be 2,500 characters or fewer.")
+    ),
 });
 
 export const aiExtractedWorkloadSchema = z
@@ -160,14 +174,14 @@ export const leadCaptureRequestSchema = z.object({
     .max(254, "Email address is too long"),
   companyName: z
     .string()
-    .trim()
-    .max(100, "Company name must be 100 characters or fewer")
+    .transform(stripControlChars)
+    .pipe(z.string().max(100, "Company name must be 100 characters or fewer"))
     .optional()
     .or(z.literal("")),
   role: z
     .string()
-    .trim()
-    .max(80, "Role must be 80 characters or fewer")
+    .transform(stripControlChars)
+    .pipe(z.string().max(80, "Role must be 80 characters or fewer"))
     .optional()
     .or(z.literal("")),
   monthlySpendBand: z

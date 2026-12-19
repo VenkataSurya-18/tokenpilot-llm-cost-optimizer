@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   let body: unknown;
   try {
     const rawText = await request.text();
-    if (rawText.length > 8_192) {
+    if (Buffer.byteLength(rawText, "utf8") > 8_192) {
       return NextResponse.json(
         {
           ok: false,
@@ -159,11 +159,21 @@ export async function POST(request: NextRequest) {
         )
       : singleAttemptMaxUsd;
 
-    await reconcileDailyAiBudget(
-      reservation.dayKey,
-      reservation.reservedUsd,
-      actualCost
-    );
+    try {
+      await reconcileDailyAiBudget(
+        reservation.dayKey,
+        reservation.reservedUsd,
+        actualCost
+      );
+    } catch (reconcileErr) {
+      console.warn(
+        "AI budget reconciliation error",
+        redactForLog({
+          error:
+            reconcileErr instanceof Error ? reconcileErr.message : "unknown",
+        })
+      );
+    }
 
     return NextResponse.json({
       ok: true,
@@ -197,11 +207,21 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    await reconcileDailyAiBudget(
-      reservation.dayKey,
-      reservation.reservedUsd,
-      conservativeCost
-    );
+    try {
+      await reconcileDailyAiBudget(
+        reservation.dayKey,
+        reservation.reservedUsd,
+        conservativeCost
+      );
+    } catch (reconcileErr) {
+      console.warn(
+        "AI budget fallback reconciliation error",
+        redactForLog({
+          error:
+            reconcileErr instanceof Error ? reconcileErr.message : "unknown",
+        })
+      );
+    }
 
     console.warn(
       "AI intake fallback",

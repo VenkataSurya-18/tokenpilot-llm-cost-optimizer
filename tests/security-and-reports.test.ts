@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { optimizePortfolio } from "@/lib/cost-engine/engine";
 import { WORKLOAD_PRESETS } from "@/lib/presets/workloads";
-import { getPublicReportById, savePublicReport } from "@/lib/database/store";
+import {
+  getPublicReportById,
+  savePublicReport,
+} from "@/lib/database/store";
+import * as dbStore from "@/lib/database/store";
 import {
   MAX_HARD_DAILY_BUDGET_USD,
   getDailyBudgetCapUsd,
@@ -14,9 +18,15 @@ import {
   checkIpRateLimit,
   resetMemoryRateLimitsForTest,
 } from "@/lib/security/rate-limit";
-import { leadCaptureRequestSchema } from "@/lib/validation/schemas";
+import { redactForLog } from "@/lib/security/sanitize";
+import {
+  intakeRequestSchema,
+  leadCaptureRequestSchema,
+  workloadInputSchema,
+} from "@/lib/validation/schemas";
 import { POST as intakePost } from "@/app/api/intake/route";
 import { POST as leadsPost } from "@/app/api/leads/route";
+import { POST as reportsPost } from "@/app/api/reports/route";
 
 describe("Security, Budget, Privacy & Route Handlers", () => {
   beforeEach(() => {
@@ -142,5 +152,123 @@ describe("Security, Budget, Privacy & Route Handlers", () => {
     expect(json.ok).toBe(true);
     expect(json.emailStatus).toBe("skipped");
     expect(json.reportUrl).toContain(`/report/${report.id}`);
+  });
+
+  it("rejects oversized payloads (413) and malformed JSON (400) on API routes", async () => {
+    const oversizedIntake = new NextRequest("http://localhost:3000/api/intake", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-forwarded-for": "9.9.9.9" },
+      body: JSON.stringify({ description: "a".repeat(9000) }),
+    });
+    const res413 = await intakePost(oversizedIntake);
+    expect(res413.status).toBe(413);
+
+    const badJsonReports = new NextRequest("http://localhost:3000/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-forwarded-for": "9.9.9.9" },
+      body: "{not-valid-json",
+    });
+    const res400 = await reportsPost(badJsonReports);
+    expect(res400.status).toBe(400);
+  });
+
+  it("returns 429 with Retry-After header when lead endpoint exceeds IP rate limit", async () => {
+    const spyReport = vi
+      .spyOn(dbStore, "getPublicReportById")
+      .mockResolvedValue(null);
+
+    for (let i = 0; i < 10; i++) {
+      await leadsPost(
+        new NextRequest("http://localhost:3000/api/leads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-forwarded-for": "7.7.7.7" },
+          body: JSON.stringify({
+            reportId: "validReportId12345",
+            email: "user@example.com",
+            ctaIntent: "save_report",
+          }),
+        })
+      );
+    }
+
+    const throttled = await leadsPost(
+      new NextRequest("http://localhost:3000/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "7.7.7.7" },
+        body: JSON.stringify({
+          reportId: "validReportId12345",
+          email: "user@example.com",
+          ctaIntent: "save_report",
+        }),
+      })
+    );
+
+    expect(throttled.status).toBe(429);
+    expect(throttled.headers.get("Retry-After")).toBe("900");
+    spyReport.mockRestore();
+  });
+
+  it("returns structured 503 JSON without leaking stack details when report lookup fails", async () => {
+    const spyReport = vi
+      .spyOn(dbStore, "getPublicReportById")
+      .mockRejectedValue(new Error("internal postgres://secret-host unreachable"));
+
+    const res = await leadsPost(
+      new NextRequest("http://localhost:3000/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "8.8.8.8" },
+        body: JSON.stringify({
+          reportId: "validReportId12345",
+          email: "founder@example.com",
+          ctaIntent: "save_report",
+        }),
+      })
+    );
+
+    expect(res.status).toBe(503);
+    const json = (await res.json()) as { ok: boolean; message: string };
+    expect(json.ok).toBe(false);
+    expect(json.message).not.toContain("secret-host");
+    spyReport.mockRestore();
+  });
+
+  it("redacts sensitive keys, email addresses, and credential strings in logs", () => {
+    const redacted = redactForLog({
+      Email: "private@company.com",
+      SUPABASE_SECRET: "top-secret",
+      note: "Contact owner@acme.io for details",
+      rawErr: "Failed with gsk_abcdefghijklmnop and Bearer secret.jwt.token",
+      safeCode: "AI_FALLBACK",
+    });
+
+    expect(redacted.Email).toBe("[REDACTED]");
+    expect(redacted.SUPABASE_SECRET).toBe("[REDACTED]");
+    expect(redacted.note).toBe("[REDACTED_EMAIL]");
+    expect(redacted.rawErr).not.toContain("gsk_abcdefghijklmnop");
+    expect(redacted.rawErr).not.toContain("secret.jwt.token");
+    expect(redacted.safeCode).toBe("AI_FALLBACK");
+  });
+
+  it("validates whitespace/control characters and provider-model cross-checks strictly", () => {
+    const paddedShort = intakeRequestSchema.safeParse({
+      description: "   hello   \n\t  ",
+    });
+    expect(paddedShort.success).toBe(false);
+
+    const mismatched = workloadInputSchema.safeParse({
+      ...WORKLOAD_PRESETS[0]!.workloads[0]!,
+      providerId: "anthropic",
+      modelId: "gpt-6.3-astra",
+    });
+    expect(mismatched.success).toBe(false);
+
+    const sanitizedName = workloadInputSchema.safeParse({
+      ...WORKLOAD_PRESETS[0]!.workloads[0]!,
+      name: "Support\u0000Bot\u0007",
+    });
+    expect(sanitizedName.success).toBe(true);
+    if (sanitizedName.success) {
+      expect(sanitizedName.data.name).toBe("Support Bot");
+    }
   });
 });

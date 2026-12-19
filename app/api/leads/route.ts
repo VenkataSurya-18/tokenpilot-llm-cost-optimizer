@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   let body: unknown;
   try {
     const raw = await request.text();
-    if (raw.length > 8_192) {
+    if (Buffer.byteLength(raw, "utf8") > 8_192) {
       return NextResponse.json(
         { ok: false, message: "Request body too large." },
         { status: 413 }
@@ -48,11 +48,33 @@ export async function POST(request: NextRequest) {
         message:
           "Too many submissions from this network. Please wait a few minutes and try again.",
       },
-      { status: 429 }
+      {
+        status: 429,
+        headers: {
+          "Retry-After": "900",
+        },
+      }
     );
   }
 
-  const report = await getPublicReportById(parsed.data.reportId);
+  let report;
+  try {
+    report = await getPublicReportById(parsed.data.reportId);
+  } catch (err) {
+    console.error(
+      "Report lookup error during lead submission",
+      redactForLog({ error: err instanceof Error ? err.message : "unknown" })
+    );
+    return NextResponse.json(
+      {
+        ok: false,
+        message:
+          "Unable to verify your saved report due to a temporary database issue. Please try again shortly.",
+      },
+      { status: 503 }
+    );
+  }
+
   if (!report) {
     return NextResponse.json(
       {
@@ -126,11 +148,18 @@ export async function POST(request: NextRequest) {
     ctaIntent: parsed.data.ctaIntent,
   });
 
-  await updateLeadEmailStatus(
-    leadResult.leadId,
-    emailResult.status,
-    emailResult.errorDetail
-  );
+  try {
+    await updateLeadEmailStatus(
+      leadResult.leadId,
+      emailResult.status,
+      emailResult.errorDetail
+    );
+  } catch (err) {
+    console.warn(
+      "Lead email status update error",
+      redactForLog({ error: err instanceof Error ? err.message : "unknown" })
+    );
+  }
 
   return NextResponse.json({
     ok: true,

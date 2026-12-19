@@ -24,23 +24,27 @@ export async function checkIpRateLimit(
 ): Promise<RateLimitDecision> {
   const supabase = getSupabaseAdmin();
   if (supabase) {
-    const { data, error } = await supabase.rpc("check_rate_limit", {
-      p_key: bucketKey,
-      p_window_seconds: windowSeconds,
-      p_max_requests: maxRequests,
-    });
+    try {
+      const { data, error } = await supabase.rpc("check_rate_limit", {
+        p_key: bucketKey,
+        p_window_seconds: windowSeconds,
+        p_max_requests: maxRequests,
+      });
 
-    if (!error && Array.isArray(data) && data[0]) {
-      const row = data[0] as {
-        allowed: boolean;
-        remaining: number;
-        reset_at: string;
-      };
-      return {
-        allowed: row.allowed,
-        remaining: row.remaining,
-        resetAt: row.reset_at,
-      };
+      if (!error && Array.isArray(data) && data[0]) {
+        const row = data[0] as {
+          allowed: boolean;
+          remaining: number;
+          reset_at: string;
+        };
+        return {
+          allowed: row.allowed,
+          remaining: row.remaining,
+          resetAt: row.reset_at,
+        };
+      }
+    } catch {
+      // Fall back to process-local rate limiting on transient DB errors
     }
   }
 

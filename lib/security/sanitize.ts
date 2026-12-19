@@ -27,22 +27,31 @@ export function sanitizeUntrustedWorkloadText(raw: string): string {
     .trim();
 }
 
+const SENSITIVE_KEY_PATTERN =
+  /(email|company|description|key|secret|token|auth|password)/i;
+const CREDENTIAL_VALUE_PATTERNS = [
+  /gsk_[A-Za-z0-9]{12,}/g,
+  /re_[A-Za-z0-9_]{12,}/g,
+  /sb_secret_[A-Za-z0-9_-]{10,}/g,
+  /sk-[A-Za-z0-9_-]{12,}/g,
+  /Bearer\s+[A-Za-z0-9._-]+/gi,
+];
+
 export function redactForLog(input: Record<string, unknown>): Record<string, unknown> {
-  const sensitiveKeys = new Set([
-    "email",
-    "companyName",
-    "company_name",
-    "description",
-    "apiKey",
-    "token",
-    "authorization",
-  ]);
   const copy: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input)) {
-    if (sensitiveKeys.has(key)) {
+    if (SENSITIVE_KEY_PATTERN.test(key)) {
       copy[key] = "[REDACTED]";
-    } else if (typeof value === "string" && value.includes("@")) {
-      copy[key] = "[REDACTED_EMAIL]";
+    } else if (typeof value === "string") {
+      if (value.includes("@")) {
+        copy[key] = "[REDACTED_EMAIL]";
+      } else {
+        let masked = value;
+        for (const pattern of CREDENTIAL_VALUE_PATTERNS) {
+          masked = masked.replace(pattern, "[REDACTED_CREDENTIAL]");
+        }
+        copy[key] = masked;
+      }
     } else {
       copy[key] = value;
     }
