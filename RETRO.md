@@ -1,6 +1,6 @@
 # Retrospective — TokenPilot
 
-> **Note:** Drafted from verified project evidence on `2026-12-16`. Please review and adjust any personal self-ratings in Section 5 before final submission.
+> **Note:** Finalized from verified Days 1–6 project evidence on `2026-12-20`. Please review and adjust any personal self-ratings in Section 5 before final submission.
 
 ## 1. The hardest bug you hit, and how you found it
 
@@ -24,12 +24,12 @@ In v1, the prompt merged both jobs into a single 240,000-request workload, which
 
 I used Antigravity (powered by Gemini) throughout the build as a coding, architecture, and QA pair programmer for Next.js App Router scaffolding, TypeScript type definitions, Tailwind UI components, Vitest/Playwright test suites, and documentation drafts. I did not rely on the AI assistant blindly for pricing data, dependency compatibility, security boundaries, or build verification: I researched December 2026 provider pricing and caching/batch stacking rules from official documentation, enforced strict Zod validation and deterministic TypeScript math outside the LLM, and verified every milestone directly with `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:e2e`, and live Vercel smoke scripts.
 
-Two real issues caught during verification illustrate why human oversight mattered: first, `npm view` peer checks caught that `eslint-config-next@16.5.1` requires `typescript < 6.1.0` after initially seeing `typescript@7.0.2` on npm; second, while reviewing CSV usage import math, I caught that OpenAI's `n_context_tokens_total` already includes `cached_tokens` whereas Anthropic's `uncached_input_tokens` does not, preventing a subtle double-counting bug.
+Two real issues caught during verification illustrate why human oversight mattered: first, `npm view` peer checks caught that `eslint-config-next@16.5.1` requires `typescript < 6.1.0` after initially seeing `typescript@7.0.2` on npm; second, while reviewing CSV usage import math, I caught that OpenAI's `n_context_tokens_total` already includes `cached_tokens` whereas Anthropic's `uncached_input_tokens` does not. Later on Day 5, running `vitest` immediately after tightening `schemas.ts` caught that Zod v4 treats `z.record(z.enum(...))` as requiring all keys, which would have broken partial `inferredFields` until switched to `z.partialRecord()`.
 
 ## 5. Self-Ratings (1–10) — *[Review and adjust before final submission]*
 
-- **Discipline:** **7/10** — Shipped structured milestones, automated tests, CI, and live cloud deployment early with zero skipped checks, though work was compressed into two days rather than spread across all five to six required calendar days and real customer interviews remain pending.
-- **Code quality:** **9/10** — Kept the deterministic cost engine, CSV parser, validation schemas, security controls, and UI cleanly separated with strict TypeScript and zero ESLint errors.
-- **Design sense:** **8/10** — Built a calm, Stripe/Linear-inspired light interface with tabular numbers, accessible charts paired with HTML tables, and `100` mobile Lighthouse Accessibility.
-- **Problem-solving:** **9/10** — Diagnosed and resolved real live bugs including Next 16 `allowedDevOrigins` hydration blocks, OneDrive `.next` locking, Groq `json_schema` reasoning token limits, and OpenAI vs. Anthropic CSV caching semantics.
+- **Discipline:** **8/10** — Shipped structured milestones across all six assignment days (`2026-12-15` through `2026-12-20`), automated tests, CI, live deployment, and a demo walkthrough with zero skipped checks, though customer discovery lagged with only one initial non-API-payer conversation completed.
+- **Code quality:** **9/10** — Kept the deterministic cost engine, CSV parser, validation schemas, security controls, and UI cleanly separated with strict TypeScript, zero ESLint errors, and `44` Vitest + `5` Playwright tests.
+- **Design sense:** **9/10** — Built a calm, Stripe/Linear-inspired light interface with tabular numbers, accessible charts paired with HTML tables, `100` mobile Lighthouse Accessibility, and up to `99–100` mobile Performance.
+- **Problem-solving:** **9/10** — Diagnosed and resolved real live bugs including Groq `json_schema` reasoning token limits, OpenAI vs. Anthropic CSV caching semantics, context-window feasibility filtering, cross-midnight UTC React `#418` hydration mismatch, and Zod v4 `partialRecord()` semantics.
 - **Product thinking:** **8/10** — Separated verified provider discounts from Meterline's 20% assumption, refused to stack incompatible levers, and tailored post-report CTAs honestly to high, medium, and `<$50/mo` savings tiers.
